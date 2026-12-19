@@ -11,14 +11,8 @@ if (!function_exists("cleanInput")) {
         return $val;
     }
 }
-
-$loginEmail = "";
-$loginEmailErr = "";
-$loginPassErr = "";
-$loginResultMsg = "";
-$loginResultClass = "";
+$loginEmail = $loginEmailErr = $loginPassErr = $loginResultMsg = $loginResultClass = "";
 $rememberChecked = false;
-
 $rolePortalMap = [
     "admin"        => "Admin.php",
     "manager"      => "Manager.php",
