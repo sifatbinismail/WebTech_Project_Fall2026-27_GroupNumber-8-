@@ -113,3 +113,111 @@ class ManagerModel {
         $roomStmt->close();
         return $ok;
     }
+
+     // --- TASK QUERIES ---
+
+    public function getTasks($status = "All") {
+        if ($status != "All" && $status != "") {
+            $sql = "SELECT * FROM housekeeping_tasks WHERE status = ? ORDER BY id DESC";
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param("s", $status);
+        } else {
+            $sql = "SELECT * FROM housekeeping_tasks ORDER BY id DESC";
+            $stmt = $this->conn->prepare($sql);
+        }
+        $stmt->execute();
+        $result = $stmt->get_result();
+        $list = [];
+        while ($row = $result->fetch_assoc()) {
+            $list[] = $row;
+        }
+        $stmt->close();
+        return $list;
+    }
+
+    public function getTaskById($id) {
+        $sql = "SELECT * FROM housekeeping_tasks WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return $row;
+    }
+
+    public function hasPendingTasks($roomNumber) {
+        $sql = "SELECT id FROM housekeeping_tasks WHERE room_number = ? AND status = 'Pending'";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("s", $roomNumber);
+        $stmt->execute();
+        $stmt->store_result();
+        $hasPending = $stmt->num_rows > 0;
+        $stmt->close();
+        return $hasPending;
+    }
+
+    public function addTask($roomNumber, $taskText, $assignedTo, $status) {
+        $sql = "INSERT INTO housekeeping_tasks (room_number, task_text, assigned_to, status)
+                VALUES (?, ?, ?, ?)";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("ssss", $roomNumber, $taskText, $assignedTo, $status);
+        $ok = $stmt->execute();
+        $stmt->close();
+        return $ok;
+    }
+
+    public function updateTask($id, $roomNumber, $taskText, $assignedTo, $status) {
+        $sql = "UPDATE housekeeping_tasks
+                SET room_number = ?, task_text = ?, assigned_to = ?, status = ?
+                WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("ssssi", $roomNumber, $taskText, $assignedTo, $status, $id);
+        $ok = $stmt->execute();
+        $stmt->close();
+        return $ok;
+    }
+
+    public function deleteTask($id) {
+        $sql = "DELETE FROM housekeeping_tasks WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("i", $id);
+        $ok = $stmt->execute();
+        $stmt->close();
+        return $ok;
+    }
+
+    public function markTaskDone($id) {
+        $task = $this->getTaskById($id);
+        if (!$task) {
+            return "";
+        }
+
+        $sql = "UPDATE housekeeping_tasks SET status = 'Done' WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $stmt->close();
+
+        $roomNumber = $task["room_number"];
+        $msg = "Task marked as done.";
+
+        // If room is in Maintenance and has no pending tasks left, make it Available
+        $roomSql = "SELECT status FROM rooms WHERE room_number = ?";
+        $roomStmt = $this->conn->prepare($roomSql);
+        $roomStmt->bind_param("s", $roomNumber);
+        $roomStmt->execute();
+        $room = $roomStmt->get_result()->fetch_assoc();
+        $roomStmt->close();
+
+        if ($room && $room["status"] == "Maintenance" && !$this->hasPendingTasks($roomNumber)) {
+            $upSql = "UPDATE rooms SET status = 'Available' WHERE room_number = ?";
+            $upStmt = $this->conn->prepare($upSql);
+            $upStmt->bind_param("s", $roomNumber);
+            $upStmt->execute();
+            $upStmt->close();
+            $msg = "Task done. Room " . $roomNumber . " is Available again.";
+        }
+        return $msg;
+    }
+}
+?>
