@@ -1,3 +1,11 @@
+<?php
+$pageRole = "manager";
+$activeTab = "login";
+
+require_once __DIR__ . "/../Controller/LoginController.php";
+require_once __DIR__ . "/../Controller/SignupController.php";
+?>
+
 <!DOCTYPE html>
 <html lang="en-US">
 <head>
