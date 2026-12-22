@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ , "/../Controller/ManagerController.php";
+include "../Controller/ManagerController.php";
 ?>
 <!DOCTYPE html>
 <html lang="en-US">
@@ -8,30 +8,28 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manager Portal</title>
     <link rel="stylesheet" href="../Design/Manager.css">
-    //Ajax er path add kora lagbo
+    <script src="../JS/ManagerAjax.js"></script>
 </head>
 <body>
 
 <div class="topbar">
     <div class="brand">The Grand Palace<small>Manager Portal</small></div>
     <div class="topright">
-        <span><?php echo htmlspecialchars($_SESSION["user_name"] ?? "Manager"); ?></span>
+        <span><?php echo htmlspecialchars($managerName); ?></span>
         <a href="../Controller/LogoutController.php">Logout</a>
     </div>
 </div>
 
 <div class="wrap">
-
-    <!-- Bam pashe sidebar, 2 ta link -->
+<!-- Bam pashe sidebar, 2 ta link -->
     <div class="sidebar">
         <h4>Manager Menu</h4>
-        <a href="Manager.php?section=rooms" id="menuRooms" class="<?php echo ($activeSection == 'rooms') ? 'active' : ''; ?>" onclick="return showSection('rooms')">Rooms</a>
-        <a href="Manager.php?section=tasks" id="menuTasks" class="<?php echo ($activeSection == 'tasks') ? 'active' : ''; ?>" onclick="return showSection('tasks')">Housekeeping Tasks</a>
+        <a href="Manager.php?section=rooms" id="menuRooms" class="<?php if ($activeSection == 'rooms') echo 'active'; ?>" onclick="return showSection('rooms')">Rooms</a>
+        <a href="Manager.php?section=tasks" id="menuTasks" class="<?php if ($activeSection == 'tasks') echo 'active'; ?>" onclick="return showSection('tasks')">Housekeeping Tasks</a>
     </div>
-
-    <!-- Dan pashe main content -->
+<!-- Dan pashe main content -->
     <div class="content">
-       <div id="roomsSection" style="<?php echo ($activeSection == 'rooms') ? '' : 'display:none'; ?>">
+        <div id="roomsSection" style="<?php if ($activeSection != 'rooms') echo 'display:none'; ?>">
             <div class="crumb">Manager / Rooms</div>
             <h1 class="title">Room Management</h1>
             <p class="desc">Add, update and remove hotel rooms.</p>
@@ -41,9 +39,8 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
                 <p id="RoomMode" class="mgr-mode">
                     <?php echo ($editRoomId > 0) ? "Mode: Editing room " . htmlspecialchars($roomNumber) : "Mode: Add new room"; ?>
                 </p>
-                <form method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>" novalidate>
-                    <input type="hidden" name="form_action" value="save_room">
-                    <input type="hidden" name="edit_room_id" value="<?php echo (int)$editRoomId; ?>">
+                <form method="post" novalidate>
+                    <input type="hidden" name="edit_room_id" value="<?php echo $editRoomId; ?>">
                     <fieldset>
                         <legend>Room Information</legend>
 
@@ -52,27 +49,28 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
 
                         <label for="RoomType">Room Type</label>
                         <select id="RoomType" name="room_type">
-                            <?php foreach ($roomTypes as $typeName => $typePrice): ?>
-                                <option value="<?php echo $typeName; ?>" <?php echo ($roomType == $typeName) ? 'selected' : ''; ?>>
+                            <?php foreach ($roomTypes as $typeName => $typePrice) { ?>
+                                <option value="<?php echo $typeName; ?>" <?php if ($roomType == $typeName) echo "selected"; ?>>
                                     <?php echo $typeName . " ($" . $typePrice . ")"; ?>
                                 </option>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </select>
-                    <label for="RoomFloor">Floor (1-20)</label>
+
+                        <label for="RoomFloor">Floor (1-20)</label>
                         <input type="number" id="RoomFloor" name="room_floor" value="<?php echo htmlspecialchars($roomFloor); ?>" placeholder="e.g. 1">
 
                         <label for="RoomStatus">Status</label>
                         <select id="RoomStatus" name="room_status">
-                            <?php foreach ($validRoomStatuses as $st): ?>
-                                <option value="<?php echo $st; ?>" <?php echo ($roomStatus == $st) ? 'selected' : ''; ?>>
+                            <?php foreach ($validRoomStatuses as $st) { ?>
+                                <option value="<?php echo $st; ?>" <?php if ($roomStatus == $st) echo "selected"; ?>>
                                     <?php echo $st; ?>
                                 </option>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </select>
 
                         <p class="error" id="RoomError"><?php echo htmlspecialchars($roomError); ?></p>
                         <br>
-                        <button type="submit"><?php echo ($editRoomId > 0) ? "Update Room" : "Add Room"; ?></button>
+                        <button type="submit" name="saveRoomSubmit"><?php echo ($editRoomId > 0) ? "Update Room" : "Add Room"; ?></button>
                         <a href="Manager.php?section=rooms"><button type="button" class="light">Clear</button></a>
                     </fieldset>
                 </form>
@@ -94,10 +92,10 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
                         <tr><th>Room No</th><th>Type</th><th>Floor</th><th>Price</th><th>Status</th><th>Action</th></tr>
                     </thead>
                     <tbody id="roomTableBody">
-                        <?php if (count($allRooms) == 0): ?>
+                        <?php if (count($allRooms) == 0) { ?>
                             <tr><td colspan="6">No rooms found</td></tr>
-                        <?php else: ?>
-                            <?php foreach ($allRooms as $r): ?>
+                        <?php } else { ?>
+                            <?php foreach ($allRooms as $r) { ?>
                                 <tr>
                                     <td><?php echo htmlspecialchars($r["room_number"]); ?></td>
                                     <td><?php echo htmlspecialchars($r["room_type"]); ?></td>
@@ -105,23 +103,21 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
                                     <td>$<?php echo number_format((float)$r["price"], 0); ?></td>
                                     <td><span class="badge <?php echo htmlspecialchars($r["status"]); ?>"><?php echo htmlspecialchars($r["status"]); ?></span></td>
                                     <td>
-                                        <a href="Manager.php?section=rooms&edit_room=<?php echo (int)$r['id']; ?>"><button type="button">Edit</button></a>
-                                        <form method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>" style="display:inline;" onsubmit="return confirm('Delete room <?php echo htmlspecialchars($r['room_number']); ?>?');">
-                                            <input type="hidden" name="form_action" value="delete_room">
-                                            <input type="hidden" name="room_id" value="<?php echo (int)$r['id']; ?>">
-                                            <button type="submit" class="danger">Delete</button>
+                                        <a href="Manager.php?section=rooms&edit_room=<?php echo (int)$r["id"]; ?>"><button type="button">Edit</button></a>
+                                        <form method="post" style="display:inline;" onsubmit="return confirm('Delete room <?php echo htmlspecialchars($r['room_number']); ?>?');">
+                                            <input type="hidden" name="room_id" value="<?php echo (int)$r["id"]; ?>">
+                                            <button type="submit" name="deleteRoomSubmit" class="danger">Delete</button>
                                         </form>
                                     </td>
                                 </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                            <?php } ?>
+                        <?php } ?>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- Housekeeping Tasks age jate na dekhay eijonno korchi -->
-        <div id="tasksSection" style="<?php echo ($activeSection == 'tasks') ? '' : 'display:none'; ?>">
+        <div id="tasksSection" style="<?php if ($activeSection != 'tasks') echo 'display:none'; ?>">
             <div class="crumb">Manager / Hotel Care</div>
             <h1 class="title">Housekeeping &amp; Maintenance Tasks</h1>
             <p class="desc">Create tasks for staff, track what is pending and mark finished work as done.</p>
@@ -132,19 +128,18 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
                 <p id="TaskMode" class="mgr-mode">
                     <?php echo ($editTaskId > 0) ? "Mode: Editing task of room " . htmlspecialchars($taskRoom) : "Mode: Add new task"; ?>
                 </p>
-                <form method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>" novalidate>
-                    <input type="hidden" name="form_action" value="save_task">
-                    <input type="hidden" name="edit_task_id" value="<?php echo (int)$editTaskId; ?>">
+                <form method="post" novalidate>
+                    <input type="hidden" name="edit_task_id" value="<?php echo $editTaskId; ?>">
                     <fieldset>
                         <legend>Task Information</legend>
 
                         <label for="TaskRoom">Room</label>
                         <select id="TaskRoom" name="task_room">
-                            <?php foreach ($allRooms as $r): ?>
-                                <option value="<?php echo htmlspecialchars($r['room_number']); ?>" <?php echo ($taskRoom == $r['room_number']) ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($r['room_number']) . " (" . htmlspecialchars($r['room_type']) . ")"; ?>
+                            <?php foreach ($allRooms as $r) { ?>
+                                <option value="<?php echo htmlspecialchars($r["room_number"]); ?>" <?php if ($taskRoom == $r["room_number"]) echo "selected"; ?>>
+                                    <?php echo htmlspecialchars($r["room_number"]) . " (" . htmlspecialchars($r["room_type"]) . ")"; ?>
                                 </option>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </select>
 
                         <label for="TaskText">Task</label>
@@ -155,16 +150,16 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
 
                         <label for="TaskStatus">Status</label>
                         <select id="TaskStatus" name="task_status">
-                            <?php foreach ($validTaskStatuses as $st): ?>
-                                <option value="<?php echo $st; ?>" <?php echo ($taskStatus == $st) ? 'selected' : ''; ?>>
+                            <?php foreach ($validTaskStatuses as $st) { ?>
+                                <option value="<?php echo $st; ?>" <?php if ($taskStatus == $st) echo "selected"; ?>>
                                     <?php echo $st; ?>
                                 </option>
-                            <?php endforeach; ?>
+                            <?php } ?>
                         </select>
 
                         <p class="error" id="TaskError"><?php echo htmlspecialchars($taskError); ?></p>
                         <br>
-                        <button type="submit"><?php echo ($editTaskId > 0) ? "Update Task" : "Add Task"; ?></button>
+                        <button type="submit" name="saveTaskSubmit"><?php echo ($editTaskId > 0) ? "Update Task" : "Add Task"; ?></button>
                         <a href="Manager.php?section=tasks"><button type="button" class="light">Clear</button></a>
                     </fieldset>
                 </form>
@@ -184,33 +179,31 @@ require_once __DIR__ , "/../Controller/ManagerController.php";
                         <tr><th>Room</th><th>Task</th><th>Assigned To</th><th>Status</th><th>Action</th></tr>
                     </thead>
                     <tbody id="taskTableBody">
-                        <?php if (count($allTasks) == 0): ?>
+                        <?php if (count($allTasks) == 0) { ?>
                             <tr><td colspan="5">No tasks found</td></tr>
-                        <?php else: ?>
-                            <?php foreach ($allTasks as $t): ?>
+                        <?php } else { ?>
+                            <?php foreach ($allTasks as $t) { ?>
                                 <tr>
                                     <td><?php echo htmlspecialchars($t["room_number"]); ?></td>
                                     <td><?php echo htmlspecialchars($t["task_text"]); ?></td>
                                     <td><?php echo htmlspecialchars($t["assigned_to"]); ?></td>
                                     <td><span class="badge <?php echo htmlspecialchars($t["status"]); ?>"><?php echo htmlspecialchars($t["status"]); ?></span></td>
                                     <td>
-                                        <?php if ($t["status"] == "Pending"): ?>
-                                            <form method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>" style="display:inline;">
-                                                <input type="hidden" name="form_action" value="mark_done">
-                                                <input type="hidden" name="task_id" value="<?php echo (int)$t['id']; ?>">
-                                                <button type="submit">Mark Done</button>
+                                        <?php if ($t["status"] == "Pending") { ?>
+                                            <form method="post" style="display:inline;">
+                                                <input type="hidden" name="task_id" value="<?php echo (int)$t["id"]; ?>">
+                                                <button type="submit" name="markDoneSubmit">Mark Done</button>
                                             </form>
-                                        <?php endif; ?>
-                                        <a href="Manager.php?section=tasks&edit_task=<?php echo (int)$t['id']; ?>"><button type="button">Edit</button></a>
-                                        <form method="post" action="<?php echo htmlspecialchars($_SERVER['PHP_SELF']); ?>" style="display:inline;" onsubmit="return confirm('Delete this task?');">
-                                            <input type="hidden" name="form_action" value="delete_task">
-                                            <input type="hidden" name="task_id" value="<?php echo (int)$t['id']; ?>">
-                                            <button type="submit" class="danger">Delete</button>
+                                        <?php } ?>
+                                        <a href="Manager.php?section=tasks&edit_task=<?php echo (int)$t["id"]; ?>"><button type="button">Edit</button></a>
+                                        <form method="post" style="display:inline;" onsubmit="return confirm('Delete this task?');">
+                                            <input type="hidden" name="task_id" value="<?php echo (int)$t["id"]; ?>">
+                                            <button type="submit" name="deleteTaskSubmit" class="danger">Delete</button>
                                         </form>
                                     </td>
                                 </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
+                            <?php } ?>
+                        <?php } ?>
                     </tbody>
                 </table>
             </div>
