@@ -18,26 +18,28 @@ class ManagerModel {
     // --- ROOM QUERIES ---
 
     public function getRooms($search = "", $status = "All") {
-        $sql = "SELECT * FROM rooms WHERE 1=1";
-        $types = "";
-        $params = [];
+        $hasSearch = ($search != "");
+        $hasStatus = ($status != "All" && $status != "");
 
-        if ($status != "All" && $status != "") {
-            $sql .= " AND status = ?";
-            $types .= "s";
-            $params[] = $status;
+        if ($hasSearch && $hasStatus) {
+            $sql = "SELECT * FROM rooms WHERE room_number LIKE ? AND status = ? ORDER BY room_number ASC";
+            $stmt = $this->conn->prepare($sql);
+            $like = "%" . $search . "%";
+            $stmt->bind_param("ss", $like, $status);
+        } elseif ($hasSearch) {
+            $sql = "SELECT * FROM rooms WHERE room_number LIKE ? ORDER BY room_number ASC";
+            $stmt = $this->conn->prepare($sql);
+            $like = "%" . $search . "%";
+            $stmt->bind_param("s", $like);
+        } elseif ($hasStatus) {
+            $sql = "SELECT * FROM rooms WHERE status = ? ORDER BY room_number ASC";
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bind_param("s", $status);
+        } else {
+            $sql = "SELECT * FROM rooms ORDER BY room_number ASC";
+            $stmt = $this->conn->prepare($sql);
         }
-        if ($search != "") {
-            $sql .= " AND room_number LIKE ?";
-            $types .= "s";
-            $params[] = "%" . $search . "%";
-        }
-        $sql .= " ORDER BY room_number ASC";
 
-        $stmt = $this->conn->prepare($sql);
-        if ($types != "") {
-            $stmt->bind_param($types, ...$params);
-        }
         $stmt->execute();
         $result = $stmt->get_result();
         $list = [];
@@ -69,17 +71,17 @@ class ManagerModel {
         return $exists;
     }
 
-    public function addRoom($roomNumber, $roomType, $floor, $price, $status) {
-        $sql = "INSERT INTO rooms (room_number, room_type, floor, price, status)
-                VALUES (?, ?, ?, ?, ?)";
+    public function addRoom($roomNumber, $roomType, $floor, $price, $status, $managerId) {
+        $sql = "INSERT INTO rooms (room_number, room_type, floor, price, status, manager_id)
+                VALUES (?, ?, ?, ?, ?, ?)";
         $stmt = $this->conn->prepare($sql);
-        $stmt->bind_param("ssids", $roomNumber, $roomType, $floor, $price, $status);
+        $stmt->bind_param("ssidsi", $roomNumber, $roomType, $floor, $price, $status, $managerId);
         $ok = $stmt->execute();
         $stmt->close();
         return $ok;
     }
 
-    public function updateRoom($id, $newNumber, $oldNumber, $roomType, $floor, $price, $status) {
+    public function updateRoom($id, $newNumber, $roomType, $floor, $price, $status) {
         $sql = "UPDATE rooms
                 SET room_number = ?, room_type = ?, floor = ?, price = ?, status = ?
                 WHERE id = ?";
@@ -87,34 +89,19 @@ class ManagerModel {
         $stmt->bind_param("ssidsi", $newNumber, $roomType, $floor, $price, $status, $id);
         $ok = $stmt->execute();
         $stmt->close();
-
-        // If room number changed, update related tasks too
-        if ($ok && $newNumber != $oldNumber) {
-            $taskSql = "UPDATE housekeeping_tasks SET room_number = ? WHERE room_number = ?";
-            $taskStmt = $this->conn->prepare($taskSql);
-            $taskStmt->bind_param("ss", $newNumber, $oldNumber);
-            $taskStmt->execute();
-            $taskStmt->close();
-        }
         return $ok;
     }
 
-    public function deleteRoomAndTasks($id, $roomNumber) {
-        $taskSql = "DELETE FROM housekeeping_tasks WHERE room_number = ?";
-        $taskStmt = $this->conn->prepare($taskSql);
-        $taskStmt->bind_param("s", $roomNumber);
-        $taskStmt->execute();
-        $taskStmt->close();
-
-        $roomSql = "DELETE FROM rooms WHERE id = ?";
-        $roomStmt = $this->conn->prepare($roomSql);
-        $roomStmt->bind_param("i", $id);
-        $ok = $roomStmt->execute();
-        $roomStmt->close();
+    public function deleteRoom($id) {
+        $sql = "DELETE FROM rooms WHERE id = ?";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bind_param("i", $id);
+        $ok = $stmt->execute();
+        $stmt->close();
         return $ok;
     }
 
-     // --- TASK QUERIES ---
+    // --- TASK QUERIES ---
 
     public function getTasks($status = "All") {
         if ($status != "All" && $status != "") {
@@ -201,7 +188,6 @@ class ManagerModel {
         $roomNumber = $task["room_number"];
         $msg = "Task marked as done.";
 
-        // If room is in Maintenance and has no pending tasks left, make it Available
         $roomSql = "SELECT status FROM rooms WHERE room_number = ?";
         $roomStmt = $this->conn->prepare($roomSql);
         $roomStmt->bind_param("s", $roomNumber);
