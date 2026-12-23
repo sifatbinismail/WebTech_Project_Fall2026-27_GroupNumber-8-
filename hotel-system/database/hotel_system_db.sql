@@ -68,13 +68,18 @@ CREATE TABLE IF NOT EXISTS bookings (
   room_number VARCHAR(10) NOT NULL,
   room_type VARCHAR(40) NOT NULL,
   check_in DATE NOT NULL,
-  check_out DATE NOT NULL
+  check_out DATE NOT NULL,
+  FOREIGN KEY (guest_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (room_number) REFERENCES rooms(room_number)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS feedback (
   id INT AUTO_INCREMENT PRIMARY KEY,
   guest_id INT NOT NULL,
-  message TEXT NOT NULL
+  message TEXT NOT NULL,
+  FOREIGN KEY (guest_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS desk_log (
