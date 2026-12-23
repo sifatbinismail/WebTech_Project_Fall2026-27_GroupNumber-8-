@@ -24,6 +24,15 @@ function isBooked($conn, $roomNumber, $checkIn, $checkOut) {
     if ($stmt1->get_result()->num_rows > 0) {
         return true;
     }
+    //Receptionist-er reservations table check (Checked-out ba Cancelled chara)
+    $stmt2 = $conn->prepare("SELECT id FROM reservations WHERE room_number = ? AND status NOT IN ('Checked-out', 'Cancelled') AND check_in < ? AND check_out > ?");
+    $stmt2->bind_param("sss", $roomNumber, $checkOut, $checkIn);
+    $stmt2->execute();
+    if ($stmt2->get_result()->num_rows > 0) {
+        return true;
+    }
+
+    return false;
 }
 
 // Notun booking save
