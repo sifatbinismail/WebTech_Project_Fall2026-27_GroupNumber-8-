@@ -15,14 +15,15 @@ function getRoom($conn, $id) {
     return $stmt->get_result()->fetch_assoc();
 }
 
-// Oi date e room ta age theke booked kina
+// Oi date e room ta age theke booked ba reserved kina (duita table-ei check)
 function isBooked($conn, $roomNumber, $checkIn, $checkOut) {
-    $stmt = $conn->prepare("SELECT * FROM bookings WHERE room_number = ? AND check_in < ? AND check_out > ?");
-    $stmt->bind_param("sss", $roomNumber, $checkOut, $checkIn);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    return $result->num_rows > 0;
-}
+    // 1. Guest-er bookings table check
+    $stmt1 = $conn->prepare("SELECT id FROM bookings WHERE room_number = ? AND check_in < ? AND check_out > ?");
+    $stmt1->bind_param("sss", $roomNumber, $checkOut, $checkIn);
+    $stmt1->execute();
+    if ($stmt1->get_result()->num_rows > 0) {
+        return true;
+    }
 
 // Notun booking save
 function addBooking($conn, $guestId, $roomNumber, $roomType, $checkIn, $checkOut) {
