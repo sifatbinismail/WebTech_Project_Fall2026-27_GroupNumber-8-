@@ -17,7 +17,7 @@ JS/                 ALL javascript files
 | Leader | `*Login.html` (4, login + sign up), `../index.html` | `Style.css` | `Index.js`, `Common.js`, `Login.js` |
 | Member 1 - Admin | `Admin.html` | `Admin.css` | `Admin.js` |
 | Member 2 - Manager | `Manager.html` | `Manager.css` | `Manager.js` |
-| Member 3 - Receptionist | `Receptionist.html` | `Receptionist.css` | `Receptionist.js` |
+| Member 3 - Receptionist | `Receptionist.php` | `Receptionist.css` | `ReceptionistAjax.js` |
 | Member 4 - Guest | `Guest.html` | `Guest.css` | `Guest.js` |
 
 Each member edits ONLY their own files. `Design/Style.css` is shared and owned by the Leader: ask before changing it.
