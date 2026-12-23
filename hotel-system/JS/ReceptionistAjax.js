@@ -1,4 +1,4 @@
-console.log("Receptionist.js Connected");
+console.log("ReceptionistAjax.js Connected");
 
 const API = "../Controller/ReceptionistController.php";
 let roomTypes = [];      

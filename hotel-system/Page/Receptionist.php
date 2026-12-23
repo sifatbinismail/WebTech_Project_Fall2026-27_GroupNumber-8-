@@ -24,7 +24,7 @@ $userName = $_SESSION["user_name"] ?? "Receptionist";
     <link rel="stylesheet" href="../Design/Receptionist.css">
     <script src="../JS/Common.js"></script>
     <script>const CSRF_TOKEN = <?php echo json_encode($csrfToken); ?>;</script>
-    <script src="../JS/Receptionist.js"></script>
+    <script src="../JS/ReceptionistAjax.js"></script>
 </head>
 <body>
 <div class="topbar">
