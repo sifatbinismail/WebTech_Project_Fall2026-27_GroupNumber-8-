@@ -15,6 +15,27 @@ body {
   color: #2563eb;
 }
 
+/* Header er dan pashe naam ar Logout */
+.topright {
+  float: right;
+  font-size: 14px;
+  padding-top: 4px;
+}
+
+.topright span {
+  color: #4b5563;
+  margin-right: 16px;
+}
+
+.topright a {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.topright a:hover {
+  text-decoration: underline;
+}
 /* Sidebar ar main ke pasapashi rakhar jonno */
 .container {
   display: flex;
