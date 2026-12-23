@@ -1,110 +1,135 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once __DIR__ . "/../Model/AuthModel.php";
 
-if (!function_exists("cleanInput")) {
-    function cleanInput($val) {
-        $val = trim($val);
-        $val = stripslashes($val);
-        return $val;
+if (session_status() == PHP_SESSION_NONE) {
+    session_start();
+}
+
+function validatePersonName($name, $label)
+{
+    if ($name == "") {
+        return "Please enter your " . $label . ".";
     }
+    if (!preg_match("/^[a-zA-Z ]{2,50}$/", $name)) {
+        return ucfirst($label) . " can only contain letters and spaces.";
+    }
+    return "";
+}
+
+function validateSignupEmail($email)
+{
+    if ($email == "") {
+        return "Please enter your email.";
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return "Email format is not valid.";
+    }
+    return "";
+}
+
+function validateBirthday($birthday)
+{
+    if ($birthday == "") {
+        return "Please select your birthday.";
+    }
+    if (strtotime($birthday) > strtotime("-18 years")) {
+        return "You must be at least 18 years old.";
+    }
+    return "";
+}
+
+function validatePhone($phone)
+{
+    if ($phone == "") {
+        return "Please enter your phone number.";
+    }
+    if (!preg_match("/^01[3-9][0-9]{8}$/", $phone)) {
+        return "Enter a valid Bangladeshi number (e.g. 01712345678).";
+    }
+    return "";
+}
+
+function validateSignupPassword($password)
+{
+    if ($password == "") {
+        return "Please enter a password.";
+    }
+    if (strlen($password) < 8) {
+        return "Password must be at least 8 characters.";
+    }
+    if (!preg_match("/[A-Z]/", $password) || !preg_match("/[a-z]/", $password) || !preg_match("/[0-9]/", $password) || !preg_match("/[@#$%]/", $password)) {
+        return "Use uppercase, lowercase, a number, and one of @ # $ %.";
+    }
+    return "";
+}
+
+function validateConfirmPassword($password, $confirm)
+{
+    if ($confirm == "") {
+        return "Please retype your password.";
+    }
+    if ($password !== $confirm) {
+        return "Passwords do not match.";
+    }
+    return "";
 }
 
 $suFirst = $suLast = $suEmail = $suBirthday = $suPhone = "";
 $suFirstErr = $suLastErr = $suEmailErr = $suBirthdayErr = $suPhoneErr = $suPassErr = $suConfirmErr = "";
-$signupResultMsg = $signupResultClass = "";
-if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST["form_type"]) && $_POST["form_type"] == "signup") {
-    $activeTab = "signup";
-    $currentRole = isset($pageRole) ? strtolower($pageRole) : "manager";
+$signupMessage = $signupMsgClass = "";
 
-    $suFirst = cleanInput($_POST["first_name"] ?? "");
-    $suLast = cleanInput($_POST["last_name"] ?? "");
-    $suEmail = cleanInput($_POST["email"] ?? "");
-    $suBirthday = cleanInput($_POST["birthday"] ?? "");
-    $suPhone = cleanInput($_POST["phone"] ?? "");
-    $suPass = $_POST["password"] ?? "";
-    $suConfirm = $_POST["confirm_password"] ?? "";
+// Built-in AJAX live email check
+if (isset($_POST["checkEmail"])) {
+    $email = trim($_POST["email"] ?? "");
+    $emailError = validateSignupEmail($email);
 
-    // 1. First name
-    if ($suFirst == "") {
-        $suFirstErr = "First name is required.";
-    } elseif (!preg_match("/^[a-zA-Z ]+$/", $suFirst)) {
-        $suFirstErr = "Only letters and spaces are allowed.";
-    }
-
-    // 2. Last name
-    if ($suLast == "") {
-        $suLastErr = "Last name is required.";
-    } elseif (!preg_match("/^[a-zA-Z ]+$/", $suLast)) {
-        $suLastErr = "Only letters and spaces are allowed.";
-    }
-
-    // 3. Email
-    $auth = new AuthModel();
-    if ($suEmail == "") {
-        $suEmailErr = "Email is required.";
-    } elseif (!filter_var($suEmail, FILTER_VALIDATE_EMAIL)) {
-        $suEmailErr = "Invalid email format.";
-    } elseif ($auth->isEmailRegistered($suEmail)) {
-        $suEmailErr = "This email is already registered.";
-    }
-
-    // 4. Birthday (must be 18+)
-    if ($suBirthday == "") {
-        $suBirthdayErr = "Birthday is required.";
-    } else {
-        $dob = DateTime::createFromFormat("Y-m-d", $suBirthday);
-        $today = new DateTime();
-        if (!$dob || $dob->format("Y-m-d") !== $suBirthday) {
-            $suBirthdayErr = "Enter a valid date.";
-        } else {
-            $age = $today->diff($dob)->y;
-            if ($dob > $today || $age < 18) {
-                $suBirthdayErr = "You must be at least 18 years old.";
-            }
+    if ($emailError == "") {
+        $auth = new AuthModel();
+        if ($auth->isEmailRegistered($email)) {
+            $emailError = "Email already exists.";
         }
     }
 
-    // 5. BD Phone number
-    if ($suPhone == "") {
-        $suPhoneErr = "Phone number is required.";
-    } elseif (!preg_match("/^(\+88)?01[3-9][0-9]{8}$/", $suPhone)) {
-        $suPhoneErr = "Enter a valid BD number (e.g. 01712345678).";
-    }
+    echo ($emailError == "") ? "<span style='color:green'>Email Available</span>" : $emailError;
+    exit();
+}
 
-    // 6. Password (8+ chars, upper, lower, number, special char)
-    if ($suPass == "") {
-        $suPassErr = "Password is required.";
-    } elseif (strlen($suPass) < 8) {
-        $suPassErr = "Password must be at least 8 characters.";
-    } elseif (!preg_match("/[A-Z]/", $suPass) || !preg_match("/[a-z]/", $suPass) || !preg_match("/[0-9]/", $suPass) || !preg_match("/[@#$%]/", $suPass)) {
-        $suPassErr = "Use uppercase, lowercase, a number, and one of @ # $ %.";
-    }
+if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST" && isset($_POST["signupSubmit"])) {
+    $activeTab = "signup";
+    $currentRole = isset($pageRole) ? strtolower($pageRole) : "manager";
 
-    // 7. Retype password
-    if ($suConfirm == "") {
-        $suConfirmErr = "Please retype your password.";
-    } elseif ($suPass !== $suConfirm) {
-        $suConfirmErr = "Passwords do not match.";
-    }
+    $suFirst = trim($_POST["first_name"] ?? "");
+    $suLast = trim($_POST["last_name"] ?? "");
+    $suEmail = trim($_POST["email"] ?? "");
+    $suBirthday = trim($_POST["birthday"] ?? "");
+    $suPhone = trim($_POST["phone"] ?? "");
+    $suPass = $_POST["password"] ?? "";
+    $suConfirm = $_POST["confirm_password"] ?? "";
 
-    $hasError = ($suFirstErr != "" || $suLastErr != "" || $suEmailErr != "" ||
-                 $suBirthdayErr != "" || $suPhoneErr != "" || $suPassErr != "" || $suConfirmErr != "");
+    $suFirstErr = validatePersonName($suFirst, "first name");
+    $suLastErr = validatePersonName($suLast, "last name");
+    $suEmailErr = validateSignupEmail($suEmail);
+    $suBirthdayErr = validateBirthday($suBirthday);
+    $suPhoneErr = validatePhone($suPhone);
+    $suPassErr = validateSignupPassword($suPass);
+    $suConfirmErr = validateConfirmPassword($suPass, $suConfirm);
 
-    if (!$hasError) {
-        if ($auth->registerAccount($suFirst, $suLast, $suEmail, $suBirthday, $suPhone, $suPass, $currentRole)) {
-            // Switch to Login tab and pre-fill email
+    if (
+        $suFirstErr == "" && $suLastErr == "" && $suEmailErr == "" &&
+        $suBirthdayErr == "" && $suPhoneErr == "" && $suPassErr == "" && $suConfirmErr == ""
+    ) {
+        $auth = new AuthModel();
+        if ($auth->isEmailRegistered($suEmail)) {
+            $suEmailErr = "This email is already registered.";
+        } elseif ($auth->registerAccount($suFirst, $suLast, $suEmail, $suBirthday, $suPhone, $suPass, $currentRole)) {
             $activeTab = "login";
             $loginEmail = $suEmail;
-            $loginResultMsg = "Account created successfully! Please log in.";
-            $loginResultClass = "ok";
-
+            $loginMessage = "Account created successfully! Please log in.";
+            $loginMsgClass = "ok";
             $suFirst = $suLast = $suEmail = $suBirthday = $suPhone = "";
         } else {
-            $signupResultMsg = "Could not create account. Try again.";
-            $signupResultClass = "error";
+            $signupMessage = "Registration failed, try again.";
+            $signupMsgClass = "error";
         }
     }
 }
