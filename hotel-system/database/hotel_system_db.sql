@@ -61,6 +61,22 @@ CREATE TABLE IF NOT EXISTS reservations (
     ON DELETE CASCADE
 );
 
+-- Guest tables: Booking and Feedback
+CREATE TABLE IF NOT EXISTS bookings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id INT NOT NULL,
+  room_number VARCHAR(10) NOT NULL,
+  room_type VARCHAR(40) NOT NULL,
+  check_in DATE NOT NULL,
+  check_out DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id INT NOT NULL,
+  message TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS desk_log (
   id INT AUTO_INCREMENT PRIMARY KEY,
   message VARCHAR(200) NOT NULL,
