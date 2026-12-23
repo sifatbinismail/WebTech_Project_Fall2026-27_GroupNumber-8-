@@ -1,3 +1,6 @@
+<?php
+require_once __DIR__ . "/../Controller/AdminController.php";
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -8,16 +11,29 @@
     <link rel="stylesheet" href="../Design/Style.css">
     <link rel="stylesheet" href="../Design/Admin.css">
     <script src="../JS/Admin.js" defer></script>
+    <script>
+        // Database er data dashboard ee dekhanor jonno
+        function loadDbData() {
+            adminAccounts = <?php echo json_encode(array_map(function ($u) {
+                return ["first" => $u["first_name"], "last" => $u["last_name"], "email" => $u["email"],
+                        "phone" => $u["phone"], "role" => ucfirst($u["role"]), "status" => "Active"];
+            }, $allAccounts), JSON_HEX_TAG); ?>;
+            adminRooms = <?php echo json_encode(array_map(function ($r) {
+                return ["number" => $r["room_number"], "type" => $r["room_type"],
+                        "floor" => (int) $r["floor"], "status" => $r["status"]];
+            }, $allRooms), JSON_HEX_TAG); ?>;
+        }
+    </script>
 </head>
 
-<body onload="initAdmin()">
+<body onload="loadDbData(); initAdmin(); showAdminSection('<?php echo $activeSection; ?>')">
 
     <!-- ===================== TOP BAR ===================== -->
     <div class="topbar adm-topbar">
         <div class="brand">The Grand Palace <small>Administration.</small></div>
         <div class="topright">
-            <span class="adm-user-label">Administrator</span>
-            <a href="../index.html">Logout</a>
+            <span class="adm-user-label"><?php echo htmlspecialchars($_SESSION["user_name"] ?? "Administrator"); ?></span>
+            <a href="../Controller/LogoutController.php">Logout</a>
         </div>
     </div>
 
@@ -123,138 +139,110 @@
             </section>
 
             <!-- ===================== MANAGE ACCOUNT ===================== -->
-            <section id="admAccountsSection" style="display:none">
+                        <section id="admAccountsSection" style="display:none">
                 <div class="crumb">ADMINISTRATION / MANAGE ACCOUNT</div>
                 <h1 class="title">Manage Account</h1>
-                <p class="desc">Add, review, enable, disable and remove sample user accounts.</p>
+                <p class="desc">All registered accounts, newest first.</p>
 
                 <div class="card adm-panel-card">
-                    <div class="adm-card-heading">
-                        <div>
-                            <h2>Account Directory</h2>
-                            <p class="sub">Administrator, Manager, Receptionist and Guest accounts</p>
-                        </div>
-                        <button type="button" onclick="openAccountForm()">+ Add Account</button>
+                    <h2>New Accounts</h2>
+                    <p class="ok"><?php echo htmlspecialchars($accountMsg); ?></p>
+                    <div class="adm-table-wrap">
+                        <table class="datatable adm-table">
+                            <tr><th>Name</th><th>Email</th><th>Birthday</th><th>Phone</th><th>Role</th><th>Action</th></tr>
+                            <?php foreach ($allAccounts as $u): ?>
+                                <tr>
+                                    <td><?php echo htmlspecialchars($u["first_name"] . " " . $u["last_name"]); ?></td>
+                                    <td><?php echo htmlspecialchars($u["email"]); ?></td>
+                                    <td><?php echo htmlspecialchars($u["birthday"]); ?></td>
+                                    <td><?php echo htmlspecialchars($u["phone"]); ?></td>
+                                    <td><?php echo htmlspecialchars(ucfirst($u["role"])); ?></td>
+                                    <td>
+                                        <?php if ($u["role"] != "admin"): ?>
+                                            <form method="post" action="Admin.php" onsubmit="return confirm('Delete this account?')">
+                                                <input type="hidden" name="form_action" value="delete_account">
+                                                <input type="hidden" name="account_id" value="<?php echo (int) $u["id"]; ?>">
+                                                <button type="submit" class="danger adm-action-btn">Delete</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </table>
                     </div>
-
-                    <!-- Add / Edit account form -->
-                    <div id="accountForm" class="adm-form-box" style="display:none">
-                        <h3 id="accountFormTitle">Add Account</h3>
-                        <div class="adm-form-grid">
-                            <div>
-                                <label>First Name</label>
-                                <input id="accFirst">
-                            </div>
-                            <div>
-                                <label>Last Name</label>
-                                <input id="accLast">
-                            </div>
-                            <div>
-                                <label>Email</label>
-                                <input id="accEmail" type="email">
-                            </div>
-                            <div>
-                                <label>Phone</label>
-                                <input id="accPhone">
-                            </div>
-                            <div>
-                                <label>Role</label>
-                                <select id="accRole">
-                                    <option>Guest</option>
-                                    <option>Receptionist</option>
-                                    <option>Manager</option>
-                                    <option>Admin</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label>Status</label>
-                                <select id="accStatus">
-                                    <option>Active</option>
-                                    <option>Disabled</option>
-                                </select>
-                            </div>
-                        </div>
-                        <p id="accError" class="adm-error"></p>
-                        <button type="button" onclick="saveAccount()">Save Account</button>
-                        <button type="button" class="light" onclick="cancelAccountForm()">Cancel</button>
-                    </div>
-
-                    <!-- Search and filter -->
-                    <div class="adm-toolbar">
-                        <div class="adm-search">
-                            <label>Search</label>
-                            <input id="accSearch" onkeyup="showAccounts()" placeholder="Name, email or phone">
-                        </div>
-                        <div class="adm-filter">
-                            <label>Role</label>
-                            <select id="accFilter" onchange="showAccounts()">
-                                <option>All</option>
-                                <option>Admin</option>
-                                <option>Manager</option>
-                                <option>Receptionist</option>
-                                <option>Guest</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="accountTable" class="adm-table-wrap"></div>
                 </div>
             </section>
-
+        
             <!-- ===================== ROOM & HOUSEKEEPING ===================== -->
             <section id="admRoomsSection" style="display:none">
                 <div class="crumb">ADMINISTRATION / OPERATIONS</div>
                 <h1 class="title">Room &amp; Housekeeping Management</h1>
                 <p class="desc">Manage the room inventory and housekeeping task records copied from the Manager module.</p>
 
-                <!-- Add / Edit room -->
+                              <!-- Add / Edit room -->
                 <div class="card adm-panel-card">
-                    <div class="adm-card-heading">
-                        <div>
-                            <h2 id="roomFormTitle">Add / Edit Room</h2>
-                            <p class="sub">Room number, type, floor and availability status</p>
+                    <h2><?php echo ($editRoomId > 0) ? "Edit Room" : "Add Room"; ?></h2>
+                    <form method="post" action="Admin.php" novalidate>
+                        <input type="hidden" name="form_action" value="save_room">
+                        <input type="hidden" name="edit_room_id" value="<?php echo (int) $editRoomId; ?>">
+                        <div class="adm-form-grid">
+                            <div>
+                                <label>Room Number</label>
+                                <input type="text" name="room_number" value="<?php echo htmlspecialchars($roomNumber); ?>">
+                            </div>
+                            <div>
+                                <label>Room Type</label>
+                                <select name="room_type">
+                                    <?php foreach ($roomTypes as $typeName => $typePrice): ?>
+                                        <option value="<?php echo $typeName; ?>" <?php echo ($roomType == $typeName) ? 'selected' : ''; ?>><?php echo $typeName . " ($" . $typePrice . ")"; ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Floor</label>
+                                <input type="number" name="room_floor" value="<?php echo htmlspecialchars($roomFloor); ?>">
+                            </div>
+                            <div>
+                                <label>Status</label>
+                                <select name="room_status">
+                                    <?php foreach ($validRoomStatuses as $st): ?>
+                                        <option <?php echo ($roomStatus == $st) ? 'selected' : ''; ?>><?php echo $st; ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
                         </div>
-                    </div>
-                    <div class="adm-form-grid">
-                        <div>
-                            <label>Room Number</label>
-                            <input id="roomNumber">
-                        </div>
-                        <div>
-                            <label>Room Type</label>
-                            <select id="roomType">
-                                <option>Standard</option>
-                                <option>Deluxe</option>
-                                <option>Suite</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label>Floor</label>
-                            <input id="roomFloor" type="number" min="1">
-                        </div>
-                        <div>
-                            <label>Status</label>
-                            <select id="roomStatus">
-                                <option>Available</option>
-                                <option>Occupied</option>
-                                <option>Maintenance</option>
-                            </select>
-                        </div>
-                    </div>
-                    <p id="roomError" class="adm-error"></p>
-                    <button type="button" onclick="saveRoom()">Save Room</button>
-                    <button type="button" class="light" onclick="clearRoomForm()">Clear</button>
+                        <p class="error"><?php echo htmlspecialchars($roomError); ?></p>
+                        <p class="ok"><?php echo htmlspecialchars($roomMsg); ?></p>
+                        <button type="submit">Save Room</button>
+                        <a href="Admin.php?section=rooms">Clear</a>
+                    </form>
                 </div>
 
                 <!-- Room inventory -->
                 <div class="card adm-panel-card">
-                    <div class="adm-card-heading">
-                        <div>
-                            <h2>Room Inventory</h2>
-                            <p class="sub">Edit or delete a room record</p>
-                        </div>
+                    <h2>Room Inventory</h2>
+                    <div class="adm-table-wrap">
+                        <table class="datatable adm-table">
+                            <tr><th>Room</th><th>Type</th><th>Floor</th><th>Rate</th><th>Status</th><th>Actions</th></tr>
+                            <?php foreach ($allRooms as $r): ?>
+                                <tr>
+                                    <td><?php echo htmlspecialchars($r["room_number"]); ?></td>
+                                    <td><?php echo htmlspecialchars($r["room_type"]); ?></td>
+                                    <td><?php echo (int) $r["floor"]; ?></td>
+                                    <td>$<?php echo number_format((float) $r["price"], 0); ?></td>
+                                    <td><?php echo htmlspecialchars($r["status"]); ?></td>
+                                    <td>
+                                        <a href="Admin.php?section=rooms&amp;edit_room=<?php echo (int) $r["id"]; ?>">Edit</a>
+                                        <form method="post" action="Admin.php" style="display:inline" onsubmit="return confirm('Delete this room?')">
+                                            <input type="hidden" name="form_action" value="delete_room">
+                                            <input type="hidden" name="room_id" value="<?php echo (int) $r["id"]; ?>">
+                                            <button type="submit" class="danger adm-action-btn">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </table>
                     </div>
-                    <div id="roomTable" class="adm-table-wrap"></div>
                 </div>
 
                 <!-- Housekeeping tasks -->
