@@ -1,3 +1,19 @@
+<?php
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (empty($_SESSION["logged_in"]) || ($_SESSION["user_role"] ?? "") !== "receptionist") {
+    header("Location: ReceptionistLogin.php");
+    exit();
+}
+header("Cache-Control: no-store");   
+if (empty($_SESSION["csrf_receptionist"])) {
+    $_SESSION["csrf_receptionist"] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION["csrf_receptionist"];
+$userName = $_SESSION["user_name"] ?? "Receptionist";
+?>
 <!DOCTYPE html>
 <html lang="en-US">
 <head>
@@ -7,12 +23,13 @@
     <link rel="stylesheet" href="../Design/Style.css">
     <link rel="stylesheet" href="../Design/Receptionist.css">
     <script src="../JS/Common.js"></script>
+    <script>const CSRF_TOKEN = <?php echo json_encode($csrfToken); ?>;</script>
     <script src="../JS/Receptionist.js"></script>
 </head>
 <body>
 <div class="topbar">
         <div class="brand"> The Grand Palace <small>Receptionist Portal</small></div>
-    <div class="topright"><span>Receptionist</span><a href="../index.html">Logout</a></div>
+    <div class="topright"><span><?php echo htmlspecialchars($userName); ?></span><a href="../Controller/LogoutController.php">Logout</a></div>
 </div>
 <div class="wrap">
     <div class="sidebar">
