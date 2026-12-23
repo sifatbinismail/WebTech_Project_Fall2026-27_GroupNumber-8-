@@ -101,9 +101,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
                 $managerModel->addRoom($roomNumber, $roomType, $floorNum, $price, $roomStatus);
                 $roomMsg = "Room " . $roomNumber . " added.";
             } else {
-                $existing = $managerModel->getRoomById($editRoomId);
-                $oldNumber = $existing ? $existing["room_number"] : $roomNumber;
-                $managerModel->updateRoom($editRoomId, $roomNumber, $oldNumber, $roomType, $floorNum, $price, $roomStatus);
+                $managerModel->updateRoom($editRoomId, $roomNumber, $roomType, $floorNum, $price, $roomStatus);
                 $roomMsg = "Room " . $roomNumber . " updated.";
             }
 
@@ -125,7 +123,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
             } elseif ($managerModel->hasPendingTasks($room["room_number"])) {
                 $roomError = "Room " . $room["room_number"] . " has pending tasks. Finish or delete the tasks first.";
             } else {
-                $managerModel->deleteRoomAndTasks($rid, $room["room_number"]);
+                $managerModel->deleteRoom($rid);
                 $roomMsg = "Room " . $room["room_number"] . " deleted.";
             }
         }
@@ -139,5 +137,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
 }
 
 $allAccounts = $adminModel->getAccounts();
-$allRooms = $managerModel->getRooms("", "All");
+$receptionModel = new ReceptionistModel();
+$allTasks = $managerModel->getTasks("All");
+$allReservations = $receptionModel->getReservations();
 ?>

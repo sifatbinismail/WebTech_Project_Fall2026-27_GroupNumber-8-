@@ -13,7 +13,7 @@ require_once __DIR__ . "/../Controller/AdminController.php";
     <script src="../JS/Admin.js" defer></script>
     <script>
         // Database er data dashboard ee dekhanor jonno
-        function loadDbData() {
+               function loadDbData() {
             adminAccounts = <?php echo json_encode(array_map(function ($u) {
                 return ["first" => $u["first_name"], "last" => $u["last_name"], "email" => $u["email"],
                         "phone" => $u["phone"], "role" => ucfirst($u["role"]), "status" => "Active"];
@@ -22,7 +22,12 @@ require_once __DIR__ . "/../Controller/AdminController.php";
                 return ["number" => $r["room_number"], "type" => $r["room_type"],
                         "floor" => (int) $r["floor"], "status" => $r["status"]];
             }, $allRooms), JSON_HEX_TAG); ?>;
-        }
+            adminReservations = <?php echo json_encode($allReservations, JSON_HEX_TAG); ?>;
+            adminTasks = <?php echo json_encode(array_map(function ($t) {
+                return ["id" => (int) $t["id"], "room" => $t["room_number"], "task" => $t["task_text"],
+                        "assignedTo" => $t["assigned_to"], "status" => $t["status"]];
+            }, $allTasks), JSON_HEX_TAG); ?>;
+        } 
     </script>
 </head>
 
