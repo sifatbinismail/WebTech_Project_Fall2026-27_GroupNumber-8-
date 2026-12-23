@@ -11,9 +11,10 @@ require_once __DIR__ . "/../Controller/AdminController.php";
     <link rel="stylesheet" href="../Design/Style.css">
     <link rel="stylesheet" href="../Design/Admin.css">
     <script src="../JS/Admin.js" defer></script>
+    <script src="../JS/AdminAjax.js" defer></script>
     <script>
         // Database er data dashboard ee dekhanor jonno
-               function loadDbData() {
+        function loadDbData() {
             adminAccounts = <?php echo json_encode(array_map(function ($u) {
                 return ["first" => $u["first_name"], "last" => $u["last_name"], "email" => $u["email"],
                         "phone" => $u["phone"], "role" => ucfirst($u["role"]), "status" => "Active"];
@@ -22,12 +23,7 @@ require_once __DIR__ . "/../Controller/AdminController.php";
                 return ["number" => $r["room_number"], "type" => $r["room_type"],
                         "floor" => (int) $r["floor"], "status" => $r["status"]];
             }, $allRooms), JSON_HEX_TAG); ?>;
-            adminReservations = <?php echo json_encode($allReservations, JSON_HEX_TAG); ?>;
-            adminTasks = <?php echo json_encode(array_map(function ($t) {
-                return ["id" => (int) $t["id"], "room" => $t["room_number"], "task" => $t["task_text"],
-                        "assignedTo" => $t["assigned_to"], "status" => $t["status"]];
-            }, $allTasks), JSON_HEX_TAG); ?>;
-        } 
+        }
     </script>
 </head>
 
@@ -226,26 +222,17 @@ require_once __DIR__ . "/../Controller/AdminController.php";
                 <!-- Room inventory -->
                 <div class="card adm-panel-card">
                     <h2>Room Inventory</h2>
+                    <input type="text" id="SearchRoom" onkeyup="filterRoomsAjax()" placeholder="Search room number">
+                    <select id="FilterStatus" onchange="filterRoomsAjax()">
+                        <option value="All">All statuses</option>
+                        <option>Available</option>
+                        <option>Occupied</option>
+                        <option>Maintenance</option>
+                    </select>
                     <div class="adm-table-wrap">
                         <table class="datatable adm-table">
-                            <tr><th>Room</th><th>Type</th><th>Floor</th><th>Rate</th><th>Status</th><th>Actions</th></tr>
-                            <?php foreach ($allRooms as $r): ?>
-                                <tr>
-                                    <td><?php echo htmlspecialchars($r["room_number"]); ?></td>
-                                    <td><?php echo htmlspecialchars($r["room_type"]); ?></td>
-                                    <td><?php echo (int) $r["floor"]; ?></td>
-                                    <td>$<?php echo number_format((float) $r["price"], 0); ?></td>
-                                    <td><?php echo htmlspecialchars($r["status"]); ?></td>
-                                    <td>
-                                        <a href="Admin.php?section=rooms&amp;edit_room=<?php echo (int) $r["id"]; ?>">Edit</a>
-                                        <form method="post" action="Admin.php" style="display:inline" onsubmit="return confirm('Delete this room?')">
-                                            <input type="hidden" name="form_action" value="delete_room">
-                                            <input type="hidden" name="room_id" value="<?php echo (int) $r["id"]; ?>">
-                                            <button type="submit" class="danger adm-action-btn">Delete</button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
+                            <thead><tr><th>Room</th><th>Type</th><th>Floor</th><th>Rate</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody id="roomTableBody"><?php roomRows($allRooms); ?></tbody>
                         </table>
                     </div>
                 </div>
@@ -258,31 +245,50 @@ require_once __DIR__ . "/../Controller/AdminController.php";
                             <p class="sub">Assign and update housekeeping work</p>
                         </div>
                     </div>
-                    <div class="adm-form-grid">
-                        <div>
-                            <label>Room</label>
-                            <input id="taskRoom">
+                    <form method="post" action="Admin.php" novalidate>
+                        <input type="hidden" name="form_action" value="save_task">
+                        <input type="hidden" name="edit_task_id" value="<?php echo (int) $editTaskId; ?>">
+                        <div class="adm-form-grid">
+                            <div>
+                                <label>Room</label>
+                                <select name="task_room">
+                                    <?php foreach ($allRooms as $r): ?>
+                                        <option <?php echo ($taskRoom == $r["room_number"]) ? 'selected' : ''; ?>><?php echo htmlspecialchars($r["room_number"]); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Task Description</label>
+                                <input type="text" name="task_text" value="<?php echo htmlspecialchars($taskText); ?>">
+                            </div>
+                            <div>
+                                <label>Assigned To</label>
+                                <input type="text" name="task_worker" value="<?php echo htmlspecialchars($taskWorker); ?>">
+                            </div>
+                            <div>
+                                <label>Status</label>
+                                <select name="task_status">
+                                    <option>Pending</option>
+                                    <option <?php echo ($taskStatus == "Done") ? 'selected' : ''; ?>>Done</option>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label>Task Description</label>
-                            <input id="taskName">
-                        </div>
-                        <div>
-                            <label>Assigned To</label>
-                            <input id="taskWorker">
-                        </div>
-                        <div>
-                            <label>Status</label>
-                            <select id="taskStatus">
-                                <option>Pending</option>
-                                <option>Done</option>
-                            </select>
-                        </div>
+                        <p class="error"><?php echo htmlspecialchars($taskError); ?></p>
+                        <p class="ok"><?php echo htmlspecialchars($taskMsg); ?></p>
+                        <button type="submit">Save Task</button>
+                        <a href="Admin.php?section=rooms">Clear</a>
+                    </form>
+                    <select id="FilterTask" onchange="filterTasksAjax()">
+                        <option value="All">All statuses</option>
+                        <option>Pending</option>
+                        <option>Done</option>
+                    </select>
+                    <div class="adm-table-wrap">
+                        <table class="datatable adm-table">
+                            <thead><tr><th>Room</th><th>Task</th><th>Assigned To</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody id="taskTableBody"><?php taskRows($allTasks); ?></tbody>
+                        </table>
                     </div>
-                    <p id="taskError" class="adm-error"></p>
-                    <button type="button" onclick="saveTask()">Save Task</button>
-                    <button type="button" class="light" onclick="clearTaskForm()">Clear</button>
-                    <div id="taskTable" class="adm-table-wrap"></div>
                 </div>
             </section>
 
