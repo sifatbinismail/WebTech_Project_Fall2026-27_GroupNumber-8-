@@ -15,7 +15,7 @@ require_once __DIR__ . "/../Controller/GuestController.php";
 <body>
 
     <div class="header">
-        <h2>🏨 The Grand Palace</h2>
+        <h2> The Grand Palace</h2>
         <span>Guest Portal</span>
     </div>
 
