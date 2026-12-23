@@ -9,6 +9,7 @@ require_once __DIR__ . "/../Controller/GuestController.php";
     <title>The Grand Palace - Guest Portal</title>
     <link rel="stylesheet" href="../Design/Guest.css">
     <script src="../JS/Guest.js"></script>
+    <script src="../JS/GuestAjax.js"></script>
 </head>
 
 <body>
@@ -36,9 +37,9 @@ require_once __DIR__ . "/../Controller/GuestController.php";
                 <div class="box">
                     <h3>Room Reservation</h3>
 
-                    <form method="post" action="Guest.php">
+                    <form>
                         <label>Room Number</label>
-                        <select name="room_id">
+                        <select id="RoomId">
                             <option value="">Select a room</option>
                             <?php while ($room = $rooms->fetch_assoc()) { ?>
                                 <option value="<?php echo $room["id"]; ?>">
@@ -48,17 +49,17 @@ require_once __DIR__ . "/../Controller/GuestController.php";
                         </select>
 
                         <label>Check-in Date</label>
-                        <input type="date" name="check_in">
+                        <input type="date" id="CheckIn">
 
                         <label>Check-out Date</label>
-                        <input type="date" name="check_out">
+                        <input type="date" id="CheckOut">
 
                         <br><br>
-                        <button type="submit" name="book" class="blue-btn">Confirm Booking</button>
+                        <button type="button" class="blue-btn" onclick="bookRoomAjax()">Confirm Booking</button>
                         <button type="reset" class="gray-btn">Reset</button>
                     </form>
 
-                    <p><?php echo $bookMessage; ?></p>
+                    <p id="bookMessage"></p>
                 </div>
             </div>
 
@@ -73,14 +74,7 @@ require_once __DIR__ . "/../Controller/GuestController.php";
                             <th>Check-in</th>
                             <th>Check-out</th>
                         </tr>
-                        <?php while ($row = $bookings->fetch_assoc()) { ?>
-                            <tr>
-                                <td><?php echo htmlspecialchars($row["room_number"]); ?></td>
-                                <td><?php echo htmlspecialchars($row["room_type"]); ?></td>
-                                <td><?php echo $row["check_in"]; ?></td>
-                                <td><?php echo $row["check_out"]; ?></td>
-                            </tr>
-                        <?php } ?>
+                        <tbody id="bookingTableBody"></tbody>
                     </table>
                 </div>
             </div>
@@ -89,20 +83,19 @@ require_once __DIR__ . "/../Controller/GuestController.php";
             <div id="feedbackSection" style="display: none;">
                 <div class="box">
                     <h3>Feedback</h3>
-                    <form method="post" action="Guest.php">
-                        <textarea name="feedback" placeholder="Write your feedback here..."></textarea>
+                    <form>
+                        <textarea id="FeedbackText" placeholder="Write your feedback here..."></textarea>
                         <br><br>
-                        <button type="submit" name="send_feedback" class="blue-btn">Submit</button>
+                        <button type="button" class="blue-btn" onclick="sendFeedbackAjax()">Submit</button>
                     </form>
-                    <p><?php echo $feedbackMessage; ?></p>
+                    <p id="feedbackMessage"></p>
                 </div>
             </div>
 
         </div>
     </div>
-    <?php if ($section == "feedback") { ?>
-        <script>showSection('feedbackSection', 'btn3');</script>
-    <?php } ?>
+
+    <script>loadBookingsAjax();</script>
 
 </body>
 </html>
