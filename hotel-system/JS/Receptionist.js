@@ -1,44 +1,62 @@
 console.log("Receptionist.js Connected");
-let roomTypes = [
-    { name: "Standard", price: 50 },
-    { name: "Deluxe", price: 90 },
-    { name: "Suite", price: 150 }
-];
 
-let rooms = [
-    { number: "101", type: "Standard", status: "Available" },
-    { number: "102", type: "Standard", status: "Available" },
-    { number: "201", type: "Deluxe", status: "Available" },
-    { number: "301", type: "Suite", status: "Maintenance" }
-];
+const API = "../Controller/ReceptionistController.php";
+let roomTypes = [];      
+let rooms = [];          
+let reservations = [];   
+let actionLog = [];     
+let editResId = 0;
 
-let reservations = [
-    { id: 1, guest: "Tania Akter", phone: "01855555555", room: "102", checkIn: dayFromToday(-1), checkOut: dayFromToday(2), status: "Checked-in" },
-    { id: 2, guest: "Sabbir Hossain", phone: "01966666666", room: "201", checkIn: dayFromToday(-2), checkOut: dayFromToday(1), status: "Checked-in" },
-    { id: 3, guest: "Nadia Islam", phone: "01577777777", room: "101", checkIn: dayFromToday(0), checkOut: dayFromToday(3), status: "Reserved" },
-    { id: 4, guest: "Karim Uddin", phone: "01712345678", room: "101", checkIn: dayFromToday(-5), checkOut: dayFromToday(-3), status: "Checked-out" }
-];
-
-
- let actionLog = [
-    { time: dayFromToday(-5) + " 14:00", text: "Karim Uddin checked in to room 101" },
-    { time: dayFromToday(-3) + " 11:00", text: "Karim Uddin checked out of room 101" },
-    { time: dayFromToday(-2) + " 14:10", text: "Sabbir Hossain checked in to room 201" },
-    { time: dayFromToday(-1) + " 15:30", text: "Tania Akter checked in to room 102" }
-];
-
-let nextResId = 5;
-let editResId = 0;   
-
-document.addEventListener("DOMContentLoaded", function () 
+document.addEventListener("DOMContentLoaded", function ()
 {
-
     document.getElementById("SearchRes").value = "";
     document.getElementById("FilterRes").value = "All";
     document.getElementById("FilterDesk").value = "All";
-    loadTypeOptions();
-    refreshAll();
+    loadData();
 });
+
+function handleResponse(res) {
+    if (res.status == 403) {                 
+        window.location.href = "ReceptionistLogin.php";
+        throw new Error("Session ended");
+    }
+    return res.json();
+}
+
+function apiPost(action, data) {
+    let body = new URLSearchParams(data);
+    body.append("action", action);
+    return fetch(API, { method: "POST", headers: { "X-CSRF-Token": CSRF_TOKEN }, body: body }).then(handleResponse);
+}
+
+function loadData() {
+    return fetch(API + "?action=list").then(handleResponse).then(function (data) {
+        if (!data.ok) {
+            return;
+        }
+        rooms = data.rooms;
+        reservations = data.reservations;
+        actionLog = data.log;
+        buildRoomTypes();
+        loadTypeOptions();
+        refreshAll();
+    });
+}
+
+function buildRoomTypes() {
+    roomTypes = [];
+    for (let i = 0; i < rooms.length; i++) {
+        let found = false;
+        for (let j = 0; j < roomTypes.length; j++) {
+            if (roomTypes[j] == rooms[i].type) {
+                found = true;
+            }
+        }
+        if (!found) {
+            roomTypes.push(rooms[i].type);
+        }
+    }
+}
 
 function refreshAll() {
     loadRoomOptions();
@@ -48,7 +66,6 @@ function refreshAll() {
     showDesk();
     showLog();
 }
-
 
 function showSection(name) {
     document.getElementById("reservationSection").style.display = "none";
@@ -60,7 +77,7 @@ function showSection(name) {
         document.getElementById("menuCheck").className = "active";
     } else {
         document.getElementById("reservationSection").style.display = "block";
-         document.getElementById("menuReservations").className = "active";
+        document.getElementById("menuReservations").className = "active";
     }
     return false;
 }
@@ -87,31 +104,47 @@ function today() {
     return dayFromToday(0);
 }
 
-
 function nightsBetween(inDate, outDate) {
     let a = inDate.split("-");
     let b = outDate.split("-");
-    let d1 = new Date(a[0], a[1] - 1, a[2]);   
+    let d1 = new Date(a[0], a[1] - 1, a[2]);
     let d2 = new Date(b[0], b[1] - 1, b[2]);
-    return Math.round((d2 - d1) / 86400000);   
+    return Math.round((d2 - d1) / 86400000);
 }
 
-function getPrice(typeName) {
-    for (let i = 0; i < roomTypes.length; i++) {
-        if (roomTypes[i].name == typeName) {
-            return roomTypes[i].price;
+function money(n) {
+    n = Number(n);
+    return (n % 1 === 0) ? String(n) : n.toFixed(2);
+}
+
+function findRoom(number) {
+    for (let i = 0; i < rooms.length; i++) {
+        if (rooms[i].number == number) {
+            return rooms[i];
         }
     }
-    return 0;
+    return null;
 }
 
 function getRoomType(number) {
-    for (let i = 0; i < rooms.length; i++) {
-        if (rooms[i].number == number) {
-            return rooms[i].type;
-        }
+    let r = findRoom(number);
+    return r ? r.type : "";
+}
+
+function getRoomPrice(number) {
+    let r = findRoom(number);
+    return r ? r.price : 0;
+}
+
+function getRate(r) {
+    return (r.rate !== null) ? r.rate : getRoomPrice(r.room);
+}
+
+function getTotal(r) {
+    if (r.total !== null) {
+        return r.total;
     }
-    return "";
+    return nightsBetween(r.checkIn, r.checkOut) * getRoomPrice(r.room);
 }
 
 function findReservationIndex(id) {
@@ -135,25 +168,15 @@ function findConflict(number, inDate, outDate, ignoreId) {
     return -1;
 }
 
-function addLog(text) {
-    let now = new Date();
-    let hour = now.getHours();
-    let minute = now.getMinutes();
-    if (hour < 10) {
-        hour = "0" + hour;
-    }
-    if (minute < 10) {
-        minute = "0" + minute;
-    }
-    actionLog.push({ time: today() + " " + hour + ":" + minute, text: text });
-}
-
 function loadTypeOptions() {
+    let select = document.getElementById("AvailType");
+    let old = select.value;
     let text = "<option value='All'>All types</option>";
     for (let i = 0; i < roomTypes.length; i++) {
-        text += "<option value='" + roomTypes[i].name + "'>" + roomTypes[i].name + " ($" + roomTypes[i].price + ")</option>";
+        text += "<option value='" + safeText(roomTypes[i]) + "'>" + safeText(roomTypes[i]) + "</option>";
     }
-    document.getElementById("AvailType").innerHTML = text;
+    select.innerHTML = text;
+    select.value = (old == "") ? "All" : old;
 }
 
 function firstBookableRoom() {
@@ -165,14 +188,13 @@ function firstBookableRoom() {
     return "";
 }
 
-
 function loadRoomOptions() {
     let select = document.getElementById("ResRoom");
     let old = select.value;
     let text = "";
     for (let i = 0; i < rooms.length; i++) {
         if (rooms[i].status != "Maintenance") {
-            text += "<option value='" + rooms[i].number + "'>" + rooms[i].number + " (" + rooms[i].type + ", $" + getPrice(rooms[i].type) + "/night)</option>";
+            text += "<option value='" + safeText(rooms[i].number) + "'>" + safeText(rooms[i].number) + " (" + safeText(rooms[i].type) + ", $" + money(rooms[i].price) + "/night)</option>";
         }
     }
     select.innerHTML = text;
@@ -214,29 +236,31 @@ function checkAvailability() {
     if (validateStayDates("AvailIn", "AvailOut", "AvailInError", "AvailOutError") == false) {
         return;
     }
-    let inDate = document.getElementById("AvailIn").value;
-    let outDate = document.getElementById("AvailOut").value;
-    let type = document.getElementById("AvailType").value;
-    let nights = nightsBetween(inDate, outDate);
-    let text = "";
-    let count = 0;
-    for (let i = 0; i < rooms.length; i++) {
-        let r = rooms[i];
-        if (r.status != "Maintenance" && (type == "All" || r.type == type)) {
-            if (findConflict(r.number, inDate, outDate, 0) == -1) {
-                let price = getPrice(r.type);
-                text += "Room " + r.number + " - " + r.type + " - $" + price + " per night (total $" + (price * nights) + ")<br>";
-                count++;
+    
+    loadData().then(function () {
+        let inDate = document.getElementById("AvailIn").value;
+        let outDate = document.getElementById("AvailOut").value;
+        let type = document.getElementById("AvailType").value;
+        let nights = nightsBetween(inDate, outDate);
+        let text = "";
+        let count = 0;
+        for (let i = 0; i < rooms.length; i++) {
+            let r = rooms[i];
+            if (r.status != "Maintenance" && (type == "All" || r.type == type)) {
+                if (findConflict(r.number, inDate, outDate, 0) == -1) {
+                    text += "Room " + safeText(r.number) + " - " + safeText(r.type) + " - $" + money(r.price) + " per night (total $" + money(r.price * nights) + ")<br>";
+                    count++;
+                }
             }
         }
-    }
-    if (count == 0) {
-        box.className = "rec-avail rec-busy";
-        box.innerHTML = "No room is free from " + inDate + " to " + outDate + ".";
-    } else {
-        box.className = "rec-avail rec-free";
-        box.innerHTML = "<b>" + count + " room(s) free for " + nights + " night(s) (" + inDate + " to " + outDate + "):</b><br>" + text;
-    }
+        if (count == 0) {
+            box.className = "rec-avail rec-busy";
+            box.innerHTML = "No room is free from " + inDate + " to " + outDate + ".";
+        } else {
+            box.className = "rec-avail rec-free";
+            box.innerHTML = "<b>" + count + " room(s) free for " + nights + " night(s) (" + inDate + " to " + outDate + "):</b><br>" + text;
+        }
+    });
 }
 
 function clearAvailability() {
@@ -290,17 +314,15 @@ function showReservations() {
             show = false;
         }
         if (show) {
-            let type = getRoomType(r.room);
-            let nights = nightsBetween(r.checkIn, r.checkOut);
             text += "<tr>";
             text += "<td>" + safeText(r.guest) + "</td>";
-            text += "<td>" + r.phone + "</td>";
-            text += "<td>" + r.room + "</td>";
-            text += "<td>" + type + "</td>";
+            text += "<td>" + safeText(r.phone) + "</td>";
+            text += "<td>" + safeText(r.room) + "</td>";
+            text += "<td>" + safeText(getRoomType(r.room)) + "</td>";
             text += "<td>" + r.checkIn + "</td>";
             text += "<td>" + r.checkOut + "</td>";
-            text += "<td>" + nights + "</td>";
-            text += "<td>$" + (nights * getPrice(type)) + "</td>";
+            text += "<td>" + nightsBetween(r.checkIn, r.checkOut) + "</td>";
+            text += "<td>$" + money(getTotal(r)) + "</td>";
             text += "<td><span class='badge " + r.status + "'>" + r.status + "</span></td>";
             text += "<td>";
             if (r.status == "Reserved" || r.status == "Cancelled") {
@@ -336,7 +358,6 @@ function validateReservation() {
         showError("ResRoomError", "Select a room");
         ok = false;
     } else if (validDates && status == "Reserved") {
-        
         let inDate = document.getElementById("ResIn").value;
         let outDate = document.getElementById("ResOut").value;
         let conflict = findConflict(room, inDate, outDate, editResId);
@@ -348,36 +369,48 @@ function validateReservation() {
     }
     return ok;
 }
+
+function showServerErrors(res) {
+    let map = { guest: "ResGuestError", phone: "ResPhoneError", room: "ResRoomError", checkIn: "ResInError", checkOut: "ResOutError" };
+    let any = false;
+    for (let key in res.errors) {
+        if (map[key]) {
+            showError(map[key], safeText(res.errors[key]));
+            any = true;
+        }
+    }
+    if (!any) {
+        alert(res.message);
+    }
+}
+
 function saveReservation() {
     document.getElementById("ResMsg").innerHTML = "";
     if (validateReservation() == false) {
         return;
     }
-    let guest = document.getElementById("ResGuest").value.trim();
-    let phone = document.getElementById("ResPhone").value.trim();
-    let room = document.getElementById("ResRoom").value;
-    let inDate = document.getElementById("ResIn").value;
-    let outDate = document.getElementById("ResOut").value;
-    let status = document.getElementById("ResStatus").value;
-    let msg = "";
-    if (editResId == 0) {
-        reservations.push({ id: nextResId, guest: guest, phone: phone, room: room, checkIn: inDate, checkOut: outDate, status: status });
-        nextResId++;
-        msg = "Reservation for " + safeText(guest) + " added (Room " + room + ").";
-    } else {
-        let index = findReservationIndex(editResId);
-        reservations[index].guest = guest;
-        reservations[index].phone = phone;
-        reservations[index].room = room;
-        reservations[index].checkIn = inDate;
-        reservations[index].checkOut = outDate;
-        reservations[index].status = status;
-        msg = "Reservation of " + safeText(guest) + " updated.";
-    }
-    clearReservationForm();
-    refreshAll();
-    document.getElementById("ResMsg").innerHTML = msg;
+    let data = {
+        id: editResId,
+        guest: document.getElementById("ResGuest").value.trim(),
+        phone: document.getElementById("ResPhone").value.trim(),
+        room: document.getElementById("ResRoom").value,
+        checkIn: document.getElementById("ResIn").value,
+        checkOut: document.getElementById("ResOut").value,
+        status: document.getElementById("ResStatus").value
+    };
+    apiPost("save", data).then(function (res) {
+        if (res.ok) {
+            clearReservationForm();
+            loadData().then(function () {
+                document.getElementById("ResMsg").innerHTML = safeText(res.message);
+            });
+        } else {
+            showServerErrors(res);
+            loadData();
+        }
+    });
 }
+
 function editReservation(id) {
     let index = findReservationIndex(id);
     let r = reservations[index];
@@ -396,19 +429,27 @@ function editReservation(id) {
     clearError("ResOutError");
     document.getElementById("ResMsg").innerHTML = "";
 }
+
 function cancelReservation(id) {
     let index = findReservationIndex(id);
     let name = reservations[index].guest;
     if (confirm("Cancel the reservation of " + name + "?") == false) {
         return;
     }
-    reservations[index].status = "Cancelled";
-    if (editResId == id) {
-        clearReservationForm();
-    }
-    refreshAll();
-    document.getElementById("ResMsg").innerHTML = "Reservation of " + safeText(name) + " cancelled.";
+    apiPost("cancel", { id: id }).then(function (res) {
+        if (res.ok && editResId == id) {
+            clearReservationForm();
+        }
+        loadData().then(function () {
+            if (res.ok) {
+                document.getElementById("ResMsg").innerHTML = safeText(res.message);
+            } else {
+                alert(res.message);
+            }
+        });
+    });
 }
+
 function deleteReservation(id) {
     let index = findReservationIndex(id);
     let name = reservations[index].guest;
@@ -419,18 +460,18 @@ function deleteReservation(id) {
     if (confirm("Delete the reservation of " + name + "?") == false) {
         return;
     }
-    let newList = [];
-    for (let i = 0; i < reservations.length; i++) {
-        if (reservations[i].id != id) {
-            newList.push(reservations[i]);
+    apiPost("delete", { id: id }).then(function (res) {
+        if (res.ok && editResId == id) {
+            clearReservationForm();
         }
-    }
-    reservations = newList;
-    if (editResId == id) {
-        clearReservationForm();
-    }
-    refreshAll();
-    document.getElementById("ResMsg").innerHTML = "Reservation of " + safeText(name) + " deleted.";
+        loadData().then(function () {
+            if (res.ok) {
+                document.getElementById("ResMsg").innerHTML = safeText(res.message);
+            } else {
+                alert(res.message);
+            }
+        });
+    });
 }
 
 function clearReservationForm() {
@@ -467,16 +508,17 @@ function showCheckSummary() {
             }
         }
         if (r.status == "Checked-out") {
-            revenue += nightsBetween(r.checkIn, r.checkOut) * getPrice(getRoomType(r.room));
+            revenue += getTotal(r);
         }
     }
     let text = "";
     text += "<div class='rec-stat'><b>" + arriving + "</b>Arriving Today</div>";
     text += "<div class='rec-stat'><b>" + departing + "</b>Leaving Today</div>";
     text += "<div class='rec-stat'><b>" + inHouse + "</b>Guests In Hotel</div>";
-    text += "<div class='rec-stat'><b>$" + revenue + "</b>Billed Revenue</div>";
+    text += "<div class='rec-stat'><b>$" + money(revenue) + "</b>Billed Revenue</div>";
     document.getElementById("checkSummary").innerHTML = text;
 }
+
 function showDesk() {
     let filter = document.getElementById("FilterDesk").value;
     let text = "<table class='datatable'>";
@@ -487,8 +529,8 @@ function showDesk() {
         if ((r.status == "Reserved" || r.status == "Checked-in") && (filter == "All" || r.status == filter)) {
             text += "<tr>";
             text += "<td>" + safeText(r.guest) + "</td>";
-            text += "<td>" + r.room + "</td>";
-            text += "<td>" + getRoomType(r.room) + "</td>";
+            text += "<td>" + safeText(r.room) + "</td>";
+            text += "<td>" + safeText(getRoomType(r.room)) + "</td>";
             text += "<td>" + r.checkIn + "</td>";
             text += "<td>" + r.checkOut + "</td>";
             text += "<td><span class='badge " + r.status + "'>" + r.status + "</span></td>";
@@ -508,53 +550,53 @@ function showDesk() {
     text += "</table>";
     document.getElementById("deskTable").innerHTML = text;
 }
+
 function doCheckIn(id) {
-    let index = findReservationIndex(id);
-    let r = reservations[index];
     document.getElementById("CheckMsg").innerHTML = "";
-    if (r.checkIn > today()) {
-        alert("Too early. The check-in date of " + r.guest + " is " + r.checkIn + ".");
-        return;
-    }
-    for (let i = 0; i < reservations.length; i++) {
-        if (reservations[i].room == r.room && reservations[i].status == "Checked-in") {
-            alert("Room " + r.room + " still has a guest (" + reservations[i].guest + "). Check that guest out first.");
-            return;
-        }
-    }
-    r.status = "Checked-in";
-    addLog(safeText(r.guest) + " checked in to room " + r.room);
-    refreshAll();
-    document.getElementById("CheckMsg").innerHTML = r.guest + " is checked in to room " + r.room + ".";
+    apiPost("checkin", { id: id }).then(function (res) {
+        loadData().then(function () {
+            if (res.ok) {
+                document.getElementById("CheckMsg").innerHTML = safeText(res.message);
+            } else {
+                alert(res.message);
+            }
+        });
+    });
 }
+
 function doCheckOut(id) {
     let index = findReservationIndex(id);
     let r = reservations[index];
     if (confirm("Check out " + r.guest + " from room " + r.room + "?") == false) {
         return;
     }
-    r.status = "Checked-out";
-    addLog(safeText(r.guest) + " checked out of room " + r.room);
-    refreshAll();
-    showInvoice(index);
-    document.getElementById("CheckMsg").innerHTML = r.guest + " is checked out. The invoice is shown below.";
+    apiPost("checkout", { id: id }).then(function (res) {
+        loadData().then(function () {
+            if (res.ok) {
+                showInvoice(findReservationIndex(id));
+                document.getElementById("CheckMsg").innerHTML = safeText(res.message);
+            } else {
+                alert(res.message);
+            }
+        });
+    });
 }
 
 function showInvoice(index) {
     let r = reservations[index];
     let type = getRoomType(r.room);
-    let rate = getPrice(type);
+    let rate = getRate(r);
     let nights = nightsBetween(r.checkIn, r.checkOut);
     let text = "<h3>Invoice INV-" + (1000 + r.id) + "</h3>";
     text += "<table>";
     text += "<tr><td>Guest</td><td>" + safeText(r.guest) + "</td></tr>";
-    text += "<tr><td>Phone</td><td>" + r.phone + "</td></tr>";
-    text += "<tr><td>Room</td><td>" + r.room + " (" + type + ")</td></tr>";
+    text += "<tr><td>Phone</td><td>" + safeText(r.phone) + "</td></tr>";
+    text += "<tr><td>Room</td><td>" + safeText(r.room) + " (" + safeText(type) + ")</td></tr>";
     text += "<tr><td>Check-in</td><td>" + r.checkIn + "</td></tr>";
     text += "<tr><td>Check-out</td><td>" + r.checkOut + "</td></tr>";
     text += "<tr><td>Nights</td><td>" + nights + "</td></tr>";
-    text += "<tr><td>Rate per night</td><td>$" + rate + "</td></tr>";
-    text += "<tr class='rec-total'><td>Total Bill</td><td>$" + (nights * rate) + "</td></tr>";
+    text += "<tr><td>Rate per night</td><td>$" + money(rate) + "</td></tr>";
+    text += "<tr class='rec-total'><td>Total Bill</td><td>$" + money(getTotal(r)) + "</td></tr>";
     text += "</table>";
     document.getElementById("invoiceBox").innerHTML = text;
 }
@@ -567,8 +609,8 @@ function viewInvoice(id) {
 
 function showLog() {
     let text = "";
-    for (let i = actionLog.length - 1; i >= 0; i--) {
-        text += "<p><b>" + actionLog[i].time + "</b> - " + actionLog[i].text + "</p>";
+    for (let i = 0; i < actionLog.length; i++) {
+        text += "<p><b>" + actionLog[i].time + "</b> - " + safeText(actionLog[i].text) + "</p>";
     }
     if (text == "") {
         text = "<p>No check-in or check-out yet.</p>";
