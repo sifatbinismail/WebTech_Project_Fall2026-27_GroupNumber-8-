@@ -16,7 +16,7 @@ function goToLogin(user)
             window.location.href = "Page/ReceptionistLogin.html";
             break;
         case "guest":
-            window.location.href = "Page/GuestLogin.html";
+            window.location.href = "Page/GuestLogin.php";
             break;
         default:
             alert("Unknown user type: " + user);
