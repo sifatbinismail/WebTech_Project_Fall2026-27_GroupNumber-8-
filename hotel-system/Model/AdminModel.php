@@ -1,7 +1,7 @@
 <?php
+require_once __DIR__ . "/db.php";
 require_once __DIR__ . "/ManagerModel.php";
 
-// Room query gulo ManagerModel theke ashbe, ekhane shudhu account er query
 class AdminModel {
     private $conn;
 
@@ -16,21 +16,25 @@ class AdminModel {
         }
     }
 
-    // Newest account age ashbe
+    // --- ACCOUNT QUERIES ---
+
     public function getAccounts() {
         $sql = "SELECT id, first_name, last_name, email, birthday, phone, role
                 FROM users ORDER BY id DESC";
-        $result = $this->conn->query($sql);
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute();
+        $result = $stmt->get_result();
         $list = [];
         while ($row = $result->fetch_assoc()) {
             $list[] = $row;
         }
+        $stmt->close();
         return $list;
     }
 
-    // Admin account delete kora jabe na
     public function deleteAccount($id) {
-        $stmt = $this->conn->prepare("DELETE FROM users WHERE id = ? AND role != 'admin'");
+        $sql = "DELETE FROM users WHERE id = ? AND role != 'admin'";
+        $stmt = $this->conn->prepare($sql);
         $stmt->bind_param("i", $id);
         $stmt->execute();
         $deleted = $stmt->affected_rows > 0;

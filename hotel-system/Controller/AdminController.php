@@ -1,18 +1,38 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
+require_once __DIR__ . "/../Model/AdminModel.php";
+
+if (session_status() == PHP_SESSION_NONE) {
     session_start();
 }
 
-// Block unauthorized access to Admin Portal
-if (empty($_SESSION["logged_in"]) || ($_SESSION["user_role"] ?? "") !== "admin") {
+if (!isset($_SESSION["logged_in"]) || ($_SESSION["user_role"] ?? "") != "admin") {
     header("Location: AdminLogin.php");
     exit();
 }
 
-require_once __DIR__ . "/../Model/AdminModel.php";
+function validateRoomNumber($number)
+{
+    if ($number == "") {
+        return "Enter the room number.";
+    }
+    if (!preg_match("/^[0-9]{3,4}$/", $number)) {
+        return "Room number must be 3 or 4 digits.";
+    }
+    return "";
+}
 
-function cleanField($val) {
-    return stripslashes(trim($val));
+function validateRoomFloor($floor)
+{
+    if ($floor == "") {
+        return "Enter the floor.";
+    }
+    if (filter_var($floor, FILTER_VALIDATE_INT) === false) {
+        return "Floor must be a whole number.";
+    }
+    if ($floor < 1 || $floor > 20) {
+        return "Floor must be between 1 and 20.";
+    }
+    return "";
 }
 
 $adminModel = new AdminModel();
@@ -24,9 +44,10 @@ $roomTypes = [
     "Suite"    => 150
 ];
 $validRoomStatuses = ["Available", "Occupied", "Maintenance"];
+$validSections = ["dashboard", "accounts", "rooms", "reservations", "frontdesk", "feedback"];
 
 $activeSection = $_GET["section"] ?? "dashboard";
-if (!in_array($activeSection, ["dashboard", "accounts", "rooms", "reservations", "frontdesk", "feedback"])) {
+if (!in_array($activeSection, $validSections)) {
     $activeSection = "dashboard";
 }
 
@@ -35,13 +56,11 @@ $roomType = "Standard";
 $roomStatus = "Available";
 $roomNumber = $roomFloor = $roomError = $roomMsg = $accountMsg = "";
 
-// Edit ee click korle room new form ee show korbe
 if (isset($_GET["edit_room"])) {
-    $rid = (int) $_GET["edit_room"];
-    $foundRoom = $managerModel->getRoomById($rid);
+    $foundRoom = $managerModel->getRoomById((int)$_GET["edit_room"]);
     if ($foundRoom) {
         $activeSection = "rooms";
-        $editRoomId = (int) $foundRoom["id"];
+        $editRoomId = (int)$foundRoom["id"];
         $roomNumber = $foundRoom["room_number"];
         $roomType = $foundRoom["room_type"];
         $roomFloor = $foundRoom["floor"];
@@ -49,43 +68,42 @@ if (isset($_GET["edit_room"])) {
     }
 }
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
     $action = $_POST["form_action"] ?? "";
 
-    // 1. Add or Update Room
     if ($action == "save_room") {
         $activeSection = "rooms";
-        $editRoomId = (int) ($_POST["edit_room_id"] ?? 0);
-        $roomNumber = cleanField($_POST["room_number"] ?? "");
-        $roomType = cleanField($_POST["room_type"] ?? "");
-        $roomFloor = cleanField($_POST["room_floor"] ?? "");
-        $roomStatus = cleanField($_POST["room_status"] ?? "");
+        $editRoomId = (int)($_POST["edit_room_id"] ?? 0);
+        $roomNumber = trim($_POST["room_number"] ?? "");
+        $roomType = trim($_POST["room_type"] ?? "");
+        $roomFloor = trim($_POST["room_floor"] ?? "");
+        $roomStatus = trim($_POST["room_status"] ?? "");
 
-        if ($roomNumber == "") {
-            $roomError = "Enter the room number.";
-        } elseif (!preg_match("/^[0-9]{3,4}$/", $roomNumber)) {
-            $roomError = "Room number must be 3 or 4 digits.";
-        } elseif ($managerModel->roomNumberExists($roomNumber, $editRoomId)) {
+        $roomError = validateRoomNumber($roomNumber);
+        if ($roomError == "" && $managerModel->roomNumberExists($roomNumber, $editRoomId)) {
             $roomError = "This room number already exists.";
-        } elseif (!array_key_exists($roomType, $roomTypes)) {
+        }
+        if ($roomError == "" && !array_key_exists($roomType, $roomTypes)) {
             $roomError = "Select a valid room type.";
-        } elseif ($roomFloor == "" || !ctype_digit($roomFloor) || (int)$roomFloor < 1 || (int)$roomFloor > 20) {
-            $roomError = "Floor must be a whole number from 1 to 20.";
-        } elseif (!in_array($roomStatus, $validRoomStatuses)) {
+        }
+        if ($roomError == "") {
+            $roomError = validateRoomFloor($roomFloor);
+        }
+        if ($roomError == "" && !in_array($roomStatus, $validRoomStatuses)) {
             $roomError = "Select a valid room status.";
         }
 
         if ($roomError == "") {
             $price = $roomTypes[$roomType];
-            $floorNum = (int) $roomFloor;
+            $floorNum = (int)$roomFloor;
 
             if ($editRoomId == 0) {
                 $managerModel->addRoom($roomNumber, $roomType, $floorNum, $price, $roomStatus);
                 $roomMsg = "Room " . $roomNumber . " added.";
             } else {
                 $existing = $managerModel->getRoomById($editRoomId);
-                $oldNum = $existing ? $existing["room_number"] : $roomNumber;
-                $managerModel->updateRoom($editRoomId, $roomNumber, $oldNum, $roomType, $floorNum, $price, $roomStatus);
+                $oldNumber = $existing ? $existing["room_number"] : $roomNumber;
+                $managerModel->updateRoom($editRoomId, $roomNumber, $oldNumber, $roomType, $floorNum, $price, $roomStatus);
                 $roomMsg = "Room " . $roomNumber . " updated.";
             }
 
@@ -96,10 +114,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
 
-    // 2. Delete Room
-    elseif ($action == "delete_room") {
+    if ($action == "delete_room") {
         $activeSection = "rooms";
-        $rid = (int) ($_POST["room_id"] ?? 0);
+        $rid = (int)($_POST["room_id"] ?? 0);
         $room = $managerModel->getRoomById($rid);
 
         if ($room) {
@@ -114,10 +131,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         }
     }
 
-    // 3. Delete Account
-    elseif ($action == "delete_account") {
+    if ($action == "delete_account") {
         $activeSection = "accounts";
-        $id = (int) ($_POST["account_id"] ?? 0);
+        $id = (int)($_POST["account_id"] ?? 0);
         $accountMsg = $adminModel->deleteAccount($id) ? "Account deleted." : "This account cannot be deleted.";
     }
 }
