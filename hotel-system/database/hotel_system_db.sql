@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Manager table: Hotel Rooms (other roles can also read from this table)
+-- Manager table: Hotel Rooms sobai check korte parbe
 CREATE TABLE IF NOT EXISTS rooms (
   id INT AUTO_INCREMENT PRIMARY KEY,
   room_number VARCHAR(10) NOT NULL UNIQUE,
@@ -38,14 +38,14 @@ CREATE TABLE IF NOT EXISTS housekeeping_tasks (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Initial sample rooms (same data as midterm Manager.js)
+-- Kichu room add korchi age theke
 INSERT IGNORE INTO rooms (room_number, room_type, floor, price, status) VALUES
 ('101', 'Standard', 1, 50.00, 'Available'),
 ('102', 'Standard', 1, 50.00, 'Occupied'),
 ('201', 'Deluxe',   2, 90.00, 'Occupied'),
 ('301', 'Suite',    3, 150.00, 'Maintenance');
 
--- Initial sample tasks (same data as midterm Manager.js)
+-- Kichu task add kore rakhchi age theke
 INSERT INTO housekeeping_tasks (room_number, task_text, assigned_to, status)
 SELECT '301', 'Fix air conditioner', 'Karim', 'Pending'
 WHERE NOT EXISTS (SELECT 1 FROM housekeeping_tasks WHERE room_number = '301' AND task_text = 'Fix air conditioner');
