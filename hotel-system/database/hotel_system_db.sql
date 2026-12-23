@@ -61,6 +61,22 @@ CREATE TABLE IF NOT EXISTS reservations (
     ON DELETE CASCADE
 );
 
+-- Guest tables: Booking and Feedback
+CREATE TABLE IF NOT EXISTS bookings (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id INT NOT NULL,
+  room_number VARCHAR(10) NOT NULL,
+  room_type VARCHAR(40) NOT NULL,
+  check_in DATE NOT NULL,
+  check_out DATE NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id INT NOT NULL,
+  message TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS desk_log (
   id INT AUTO_INCREMENT PRIMARY KEY,
   message VARCHAR(200) NOT NULL,
@@ -104,19 +120,3 @@ SELECT * FROM (
   UNION ALL SELECT 'Tania Akter checked in to room 102', TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL -1 DAY), '15:30:00')
 ) AS seedlog
 WHERE NOT EXISTS (SELECT 1 FROM desk_log);
-
--- Guest tables: Booking and Feedback
-CREATE TABLE IF NOT EXISTS bookings (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  guest_id INT NOT NULL,
-  room_number VARCHAR(10) NOT NULL,
-  room_type VARCHAR(40) NOT NULL,
-  check_in DATE NOT NULL,
-  check_out DATE NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS feedback (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  guest_id INT NOT NULL,
-  message TEXT NOT NULL
-);
