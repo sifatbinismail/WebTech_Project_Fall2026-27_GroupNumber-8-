@@ -77,10 +77,10 @@ require_once __DIR__ . "/../Controller/SignupController.php";
             </table>
         </fieldset>
         <br>
-        <?php if ($loginResultMsg != ""): ?>
-            <div class="resultbox"><p class="<?php echo $loginResultClass; ?>"><?php echo htmlspecialchars($loginResultMsg); ?></p></div>
+        <?php if ($loginMessage != ""): ?>
+            <div class="resultbox"><p class="<?php echo $loginMsgClass; ?>"><?php echo htmlspecialchars($loginMessage); ?></p></div>
         <?php endif; ?>
-        <button type="submit">Login</button>
+        <button type="submit" name="loginSubmit">Login</button>
         <button type="reset" class="light">Reset</button>
         <p class="hint">Test account: guest@hotel.com / guest123</p>
     </form>
@@ -145,10 +145,10 @@ require_once __DIR__ . "/../Controller/SignupController.php";
             </table>
         </fieldset>
         <br>
-        <?php if ($signupResultMsg != ""): ?>
-            <div class="resultbox"><p class="<?php echo $signupResultClass; ?>"><?php echo htmlspecialchars($signupResultMsg); ?></p></div>
+        <?php if ($signupMessage != ""): ?>
+            <div class="resultbox"><p class="<?php echo $signupMsgClass; ?>"><?php echo htmlspecialchars($signupMessage); ?></p></div>
         <?php endif; ?>
-        <button type="submit">Create Account</button>
+        <button type="submit" name="signupSubmit">Create Account</button>
         <button type="reset" class="light">Reset</button>
     </form>
 
