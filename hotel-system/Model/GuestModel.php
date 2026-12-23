@@ -24,6 +24,7 @@ function isBooked($conn, $roomNumber, $checkIn, $checkOut) {
     if ($stmt1->get_result()->num_rows > 0) {
         return true;
     }
+}
 
 // Notun booking save
 function addBooking($conn, $guestId, $roomNumber, $roomType, $checkIn, $checkOut) {
