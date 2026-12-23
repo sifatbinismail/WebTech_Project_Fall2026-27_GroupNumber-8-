@@ -17,6 +17,10 @@ require_once __DIR__ . "/../Controller/GuestController.php";
     <div class="header">
         <h2> The Grand Palace</h2>
         <span>Guest Portal</span>
+        <div class="topright">
+            <span><?php echo htmlspecialchars($_SESSION["user_name"] ?? "Guest"); ?></span>
+            <a href="../Controller/LogoutController.php">Logout</a>
+        </div>
     </div>
 
     <div class="container">
