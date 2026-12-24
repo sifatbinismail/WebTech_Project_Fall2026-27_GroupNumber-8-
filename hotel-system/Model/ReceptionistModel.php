@@ -81,15 +81,24 @@ class ReceptionistModel {
     }
 
     public function findConflict($room, $in, $out, $ignoreId) {
+       
         $list = $this->rows(
             "SELECT check_in AS checkIn, check_out AS checkOut FROM reservations
              WHERE room_number = ? AND id <> ? AND status IN ('Reserved','Checked-in')
                AND check_in < ? AND check_out > ? LIMIT 1",
             "siss", [$room, $ignoreId, $out, $in]);
-        return $list[0] ?? null;
+        if ($list) {
+            return $list[0];
+        }
+
+    
+            "SELECT check_in AS checkIn, check_out AS checkOut FROM bookings
+             WHERE room_number = ? AND check_in < ? AND check_out > ? LIMIT 1",
+            "sss", [$room, $out, $in]);
+        return $guestList[0] ?? null;
     }
 
-
+    
     public function guestInRoom($room, $ignoreId) {
         $list = $this->rows("SELECT guest_name FROM reservations WHERE room_number = ? AND id <> ? AND status = 'Checked-in' LIMIT 1", "si", [$room, $ignoreId]);
         return $list ? $list[0]["guest_name"] : null;
