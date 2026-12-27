@@ -32,7 +32,7 @@ require_once __DIR__ . "/../Controller/SignupController.php";
 <body>
 <div class="authbox">
 
-    <a class="backlink" href="../index.html">← Choose another user</a>
+    <a class="backlink" href="../index.php">← Choose another user</a>
 
     <div class="authhead">
         <h1>Guest Portal</h1>

@@ -12,7 +12,7 @@ $loginPages = [
     "guest"        => "../Page/GuestLogin.php"
 ];
 
-$goTo = $loginPages[$role] ?? "../index.html";
+$goTo = $loginPages[$role] ?? "../index.php";
 header("Location: " . $goTo);
 exit();
 ?>

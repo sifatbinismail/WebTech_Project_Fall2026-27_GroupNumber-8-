@@ -21,7 +21,7 @@
             <div class="user-card admin">
                 <h2>Admin</h2>
                 <p>Manages staff accounts, room types and rates.</p>
-<button type="button" class="user-btn" onclick="window.location.href='Page/AdminLogin.php'">Admin Login →</button>
+                <button type="button" class="user-btn" onclick="window.location.href='Page/AdminLogin.php'">Admin Login →</button>
             </div>
 
             <div class="user-card manager">
