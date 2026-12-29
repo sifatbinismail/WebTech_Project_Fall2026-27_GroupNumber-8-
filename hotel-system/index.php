@@ -21,7 +21,7 @@
             <div class="user-card admin">
                 <h2>Admin</h2>
                 <p>Manages staff accounts, room types and rates.</p>
-<button type="button" class="user-btn" onclick="window.location.href='Page/AdminLogin.php'">Admin Login →</button>
+                <button type="button" class="user-btn" onclick="window.location.href='Page/AdminLogin.php'">Admin Login →</button>
             </div>
 
             <div class="user-card manager">
@@ -45,6 +45,6 @@
         </div>
     </div>
 </div>
-<div class="footer">© 2026 The Grand Palace</div>
+<div class="footer">© <?php echo date("Y"); ?> The Grand Palace</div>
 </body>
 </html>

@@ -58,15 +58,12 @@ let editAccount = -1,
 
 function initAdmin() {
     showAdminDashboard();
-    showAccounts();
-    showRooms();
     showTasks();
     showReservations();
     showFrontDesk();
     showPayments();
     showFeedback();
 }
-
 /* ===================== SECTION SWITCHING ===================== */
 
 function showAdminSection(name) {

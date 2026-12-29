@@ -72,7 +72,7 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST" && isset($_POST["loginSubmit"])
                 setcookie($cookieKey, "", time() - 86400 * 7, "/");
             }
 
-            $portal = $rolePortalMap[$currentRole] ?? "../index.html";
+            $portal = $rolePortalMap[$currentRole] ?? "../index.php";
             header("Location: " . $portal);
             exit();
         } else {

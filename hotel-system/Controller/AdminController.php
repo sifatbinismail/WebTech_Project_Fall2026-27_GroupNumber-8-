@@ -35,8 +35,57 @@ function validateRoomFloor($floor)
     return "";
 }
 
+function roomRows($rooms)
+{
+    if (count($rooms) == 0) {
+        echo "<tr><td colspan='6'>No rooms found</td></tr>";
+    }
+    foreach ($rooms as $r) {
+        $id = (int)$r["id"];
+        echo "<tr><td>" . htmlspecialchars($r["room_number"]) . "</td>";
+        echo "<td>" . htmlspecialchars($r["room_type"]) . "</td>";
+        echo "<td>" . (int)$r["floor"] . "</td>";
+        echo "<td>$" . number_format((float)$r["price"], 0) . "</td>";
+        echo "<td>" . htmlspecialchars($r["status"]) . "</td>";
+        echo "<td><a href='Admin.php?section=rooms&edit_room=$id'>Edit</a> ";
+        echo "<form method='post' action='Admin.php' style='display:inline' onsubmit=\"return confirm('Delete this room?')\">";
+        echo "<input type='hidden' name='form_action' value='delete_room'><input type='hidden' name='room_id' value='$id'>";
+        echo "<button type='submit' class='danger adm-action-btn'>Delete</button></form></td></tr>";
+    }
+}
+
+function taskRows($tasks)
+{
+    if (count($tasks) == 0) {
+        echo "<tr><td colspan='5'>No tasks found</td></tr>";
+    }
+    foreach ($tasks as $t) {
+        $id = (int)$t["id"];
+        echo "<tr><td>" . htmlspecialchars($t["room_number"]) . "</td>";
+        echo "<td>" . htmlspecialchars($t["task_text"]) . "</td>";
+        echo "<td>" . htmlspecialchars($t["assigned_to"]) . "</td>";
+        echo "<td>" . htmlspecialchars($t["status"]) . "</td>";
+        echo "<td><a href='Admin.php?section=rooms&edit_task=$id'>Edit</a> ";
+        echo "<form method='post' action='Admin.php' style='display:inline'><input type='hidden' name='task_id' value='$id'>";
+        if ($t["status"] == "Pending") {
+            echo "<button type='submit' name='form_action' value='done_task' class='adm-action-btn'>Mark Done</button> ";
+        }
+        echo "<button type='submit' name='form_action' value='delete_task' class='danger adm-action-btn' onclick=\"return confirm('Delete this task?')\">Delete</button></form></td></tr>";
+    }
+}
+
 $adminModel = new AdminModel();
 $managerModel = new ManagerModel();
+
+// AJAX er kaj (Manager er moto)
+if (isset($_POST["filterRooms"])) {
+    roomRows($managerModel->getRooms(trim($_POST["search"] ?? ""), trim($_POST["status"] ?? "All")));
+    exit();
+}
+if (isset($_POST["filterTasks"])) {
+    taskRows($managerModel->getTasks(trim($_POST["status"] ?? "All")));
+    exit();
+}
 
 $roomTypes = [
     "Standard" => 50,
@@ -65,6 +114,22 @@ if (isset($_GET["edit_room"])) {
         $roomType = $foundRoom["room_type"];
         $roomFloor = $foundRoom["floor"];
         $roomStatus = $foundRoom["status"];
+    }
+}
+
+$editTaskId = 0;
+$taskStatus = "Pending";
+$taskRoom = $taskText = $taskWorker = $taskError = $taskMsg = "";
+
+if (isset($_GET["edit_task"])) {
+    $foundTask = $managerModel->getTaskById((int)$_GET["edit_task"]);
+    if ($foundTask) {
+        $activeSection = "rooms";
+        $editTaskId = (int)$foundTask["id"];
+        $taskRoom = $foundTask["room_number"];
+        $taskText = $foundTask["task_text"];
+        $taskWorker = $foundTask["assigned_to"];
+        $taskStatus = $foundTask["status"];
     }
 }
 
@@ -98,12 +163,10 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
             $floorNum = (int)$roomFloor;
 
             if ($editRoomId == 0) {
-                $managerModel->addRoom($roomNumber, $roomType, $floorNum, $price, $roomStatus);
+                $managerModel->addRoom($roomNumber, $roomType, $floorNum, $price, $roomStatus, $_SESSION["user_id"] ?? null);
                 $roomMsg = "Room " . $roomNumber . " added.";
             } else {
-                $existing = $managerModel->getRoomById($editRoomId);
-                $oldNumber = $existing ? $existing["room_number"] : $roomNumber;
-                $managerModel->updateRoom($editRoomId, $roomNumber, $oldNumber, $roomType, $floorNum, $price, $roomStatus);
+                $managerModel->updateRoom($editRoomId, $roomNumber, $roomType, $floorNum, $price, $roomStatus);
                 $roomMsg = "Room " . $roomNumber . " updated.";
             }
 
@@ -125,10 +188,51 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
             } elseif ($managerModel->hasPendingTasks($room["room_number"])) {
                 $roomError = "Room " . $room["room_number"] . " has pending tasks. Finish or delete the tasks first.";
             } else {
-                $managerModel->deleteRoomAndTasks($rid, $room["room_number"]);
+                $managerModel->deleteRoom($rid);
                 $roomMsg = "Room " . $room["room_number"] . " deleted.";
             }
         }
+    }
+
+    if ($action == "save_task") {
+        $activeSection = "rooms";
+        $editTaskId = (int)($_POST["edit_task_id"] ?? 0);
+        $taskRoom = trim($_POST["task_room"] ?? "");
+        $taskText = trim($_POST["task_text"] ?? "");
+        $taskWorker = trim($_POST["task_worker"] ?? "");
+        $taskStatus = trim($_POST["task_status"] ?? "");
+
+        if ($taskRoom == "" || !$managerModel->roomNumberExists($taskRoom, 0)) {
+            $taskError = "Select a valid room.";
+        } elseif (strlen($taskText) < 5) {
+            $taskError = "Task must be at least 5 characters.";
+        } elseif (!preg_match("/^[a-zA-Z .]{3,50}$/", $taskWorker)) {
+            $taskError = "Staff name must be at least 3 letters.";
+        } elseif (!in_array($taskStatus, ["Pending", "Done"])) {
+            $taskError = "Select a valid task status.";
+        } else {
+            if ($editTaskId == 0) {
+                $managerModel->addTask($taskRoom, $taskText, $taskWorker, $taskStatus);
+                $taskMsg = "Task added.";
+            } else {
+                $managerModel->updateTask($editTaskId, $taskRoom, $taskText, $taskWorker, $taskStatus);
+                $taskMsg = "Task updated.";
+            }
+            $editTaskId = 0;
+            $taskStatus = "Pending";
+            $taskRoom = $taskText = $taskWorker = "";
+        }
+    }
+
+    if ($action == "delete_task") {
+        $activeSection = "rooms";
+        $managerModel->deleteTask((int)($_POST["task_id"] ?? 0));
+        $taskMsg = "Task deleted.";
+    }
+
+    if ($action == "done_task") {
+        $activeSection = "rooms";
+        $taskMsg = $managerModel->markTaskDone((int)($_POST["task_id"] ?? 0));
     }
 
     if ($action == "delete_account") {
@@ -140,4 +244,5 @@ if (($_SERVER["REQUEST_METHOD"] ?? "") == "POST") {
 
 $allAccounts = $adminModel->getAccounts();
 $allRooms = $managerModel->getRooms("", "All");
+$allTasks = $managerModel->getTasks("All");
 ?>

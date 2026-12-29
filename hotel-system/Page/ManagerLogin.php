@@ -32,7 +32,7 @@ include "../Controller/SignupController.php";
 <body>
 <div class="authbox">
 
-    <a class="backlink" href="../index.html">← Choose another user</a>
+    <a class="backlink" href="../index.php">← Choose another user</a>
 
     <div class="authhead">
         <h1>Manager Portal</h1>
