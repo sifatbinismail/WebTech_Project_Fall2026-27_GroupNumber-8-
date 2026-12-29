@@ -45,6 +45,6 @@
         </div>
     </div>
 </div>
-<div class="footer">© 2026 The Grand Palace</div>
+<div class="footer">© <?php echo date("Y"); ?> The Grand Palace</div>
 </body>
 </html>
