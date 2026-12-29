@@ -92,10 +92,16 @@ class ReceptionistModel {
         }
 
     
+         $guestList = $this->rows(
             "SELECT check_in AS checkIn, check_out AS checkOut FROM bookings
              WHERE room_number = ? AND check_in < ? AND check_out > ? LIMIT 1",
-            "sss", [$room, $out, $in]);
+            "sss",
+            [$room, $out, $in]
+        );
         return $guestList[0] ?? null;
+             
+            
+        
     }
 
     
